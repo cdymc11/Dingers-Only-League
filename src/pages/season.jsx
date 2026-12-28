@@ -101,13 +101,14 @@ function EditTeam({ ctx, team, onClose }) {
 export function PlayerSheet({ ctx, playerId, name, spot, onClose }) {
   const { stats, settings, spots, teamOf } = ctx;
   const p = stats?.players[playerId], tot = countBetween(stats, playerId), prior = stats?.prior?.[playerId] || [0, 0];
+  const proj = stats?.proj?.[playerId];
   const s = spot || spots.find((x) => x.playerId === playerId && !x.droppedOn), log = [...(stats?.events[playerId] || [])].reverse();
   const from = [s?.addedOn, settings.startDate].filter(Boolean).sort().pop();
   const counts = (d) => s && (!from || d >= from) && (!s.droppedOn || d < s.droppedOn);
   return <Sheet title={p?.[0] || name} onClose={onClose}>
     <p class="muted">{[p?.[1], p?.[2]].filter(Boolean).join(' · ')}</p>
     <div class="stats"><div><Tiles n={tot.hr} /><small>HR this season</small></div><div><Tiles n={tot.hbp} /><small>HBP this season</small></div>{s && <div><Tiles n={spotPoints(s, stats, settings)} /><small>points for team</small></div>}</div>
-    <p>{s ? <>{s.droppedOn ? 'Was' : 'Is'} an {s.type.toUpperCase()} player for <b>{teamOf[s.teamId]?.name}</b>{s.addedOn && `, since ${shortDate(s.addedOn)}`}{s.droppedOn && `, until ${shortDate(s.droppedOn)}`}.</> : 'Not on a team in your league.'} Last season: {prior[0]} HR, {prior[1]} HBP.</p>
+    <p>{s ? <>{s.droppedOn ? 'Was' : 'Is'} an {s.type.toUpperCase()} player for <b>{teamOf[s.teamId]?.name}</b>{s.addedOn && `, since ${shortDate(s.addedOn)}`}{s.droppedOn && `, until ${shortDate(s.droppedOn)}`}.</> : 'Not on a team in your league.'} Last season: {prior[0]} HR, {prior[1]} HBP.{proj && ` Preseason projection: ${proj[0]} HR, ${proj[1]} HBP${proj[2] !== undefined ? ' if he plays regularly' : ''}.`}</p>
     <h3 class="sub">Every HR and HBP</h3>
     {log.length ? <ul class="list log">{log.map(([d, h, b]) => <li key={d}><span>{shortDate(d)}</span><span>{[h && `${h > 1 ? h + ' ' : ''}HR`, b && `${b > 1 ? b + ' ' : ''}HBP`].filter(Boolean).join(', ')}</span><small>{!s ? '' : !counts(d) ? 'not on team' : (s.type === 'hr' ? h : b) ? 'counted' : ''}</small></li>)}</ul> : <p class="muted">None yet this season.</p>}
   </Sheet>;

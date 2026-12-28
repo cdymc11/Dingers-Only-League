@@ -1,8 +1,9 @@
 // Builds <dir>/<season>.json: every HR and HBP of the season, by date.
 // Usage: node scripts/update-stats.mjs <dir> [season ...]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { baseballToday, fetchDay, fetchPlayers, fetchSeason, fetchSeasonTotals, applyDay } from '../src/lib/mlb.js';
+import { baseballToday, fetchDay, fetchPlayers, fetchSeason, fetchTotals, applyDay } from '../src/lib/mlb.js';
 import { addDays } from '../src/lib/scoring.js';
+import { LEVELS, PROJ_VERSION, projectAll } from '../src/lib/projections.js';
 
 const [dir = 'stats-out', ...asked] = process.argv.slice(2);
 const today = baseballToday();
@@ -16,11 +17,25 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: n }, async () => { while (queue.length) await fn(queue.shift()); }));
 }
 
+async function addProjections(stats, season) {
+  const hist = {};
+  await pool([1, 2, 3].flatMap((ago) => LEVELS.map((level) => [ago, level])), 5, async ([ago, level]) => {
+    (hist[ago] ||= {})[level] = await fetchTotals(season - ago, level);
+  });
+  stats.prior = Object.fromEntries(Object.entries(hist[1][1]).filter(([, s]) => s.hr || s.hbp).map(([id, s]) => [id, [s.hr, s.hbp]]));
+  stats.proj = projectAll(hist, stats.players);
+  stats.projVersion = PROJ_VERSION;
+}
+
 for (const season of seasons) {
   const file = `${dir}/${season}.json`;
   let stats = await readFile(file, 'utf8').then(JSON.parse, () => ({ season, events: {}, lastDay: null }));
   const dates = await fetchSeason(season);
-  if (stats.lastDay && stats.lastDay > addDays(dates.seasonEnd, 5)) { console.log(`${season}: finished, nothing to do`); continue; }
+  if (stats.lastDay && stats.lastDay > addDays(dates.seasonEnd, 5)) {
+    if (stats.projVersion !== PROJ_VERSION) { await addProjections(stats, season); await writeFile(file, JSON.stringify(stats)); }
+    console.log(`${season}: finished, ${Object.keys(stats.proj).length} projections`);
+    continue;
+  }
   Object.assign(stats, dates);
 
   let players = await fetchPlayers(season).catch(() => ({}));
@@ -29,7 +44,7 @@ for (const season of seasons) {
   const before = await fetchPlayers(season - 1).catch(() => ({}));
   for (const [id, [name, team, pos]] of Object.entries(before)) players[id] ||= [name, listed ? 'FA' : team, pos];
   stats.players = { ...stats.players, ...players };
-  stats.prior = await fetchSeasonTotals(season - 1);
+  await addProjections(stats, season);
 
   // Re-read the last few days every time, because MLB corrects box scores.
   const end = [today, addDays(dates.seasonEnd, 6)].sort()[0];

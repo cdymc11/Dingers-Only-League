@@ -18,7 +18,7 @@ export function Projected({ ctx }) {
   if (!ctx.stats) return <Loading />;
   if (!ctx.spots.length) return <Empty title="Nothing to project yet">Check back once the draft is done.</Empty>;
   const rows = projected(ctx.teams, ctx.spots, ctx.stats, ctx.settings, ctx.today);
-  return <section><h2 class="title">Projected finish</h2><p class="muted">Points so far, plus the rest of the season at a blend of last year’s numbers and this year’s pace. Rookies have no last year, so they start low.</p>
+  return <section><h2 class="title">Projected finish</h2><p class="muted">Points so far, plus the rest of the season at a blend of each player’s preseason projection and this year’s pace. Projections use the last three seasons, minor leagues included, and assume rookies play regularly.</p>
     <ol class="board">{rows.map((r) => <li key={r.team.id} class={ctx.myTeam?.id === r.team.id ? 'mine' : ''}><button type="button" onClick={() => go(`/l/${ctx.id}/team/${r.team.id}`)}><span class="rk">{r.rank}</span><Badge team={r.team} /><span class="who"><b>{r.team.name}</b><small>{r.team.owner}</small></span><Tiles n={r.points} /></button></li>)}</ol></section>;
 }
 

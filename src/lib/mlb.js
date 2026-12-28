@@ -98,13 +98,13 @@ export async function fetchPlayers(season) {
   return out;
 }
 
-export async function fetchSeasonTotals(season) {
-  const d = await getJson(`${API}/stats?stats=season&group=hitting&season=${season}&sportId=1&playerPool=ALL&limit=5000`);
+// Season batting totals at one level (sportId 1 is MLB, 11-14 are AAA down to A).
+export async function fetchTotals(season, sportId = 1) {
+  const d = await getJson(`${API}/stats?stats=season&group=hitting&season=${season}&sportId=${sportId}&playerPool=ALL&limit=10000`);
   const out = {};
-  for (const s of d.stats?.[0]?.splits || []) {
-    const hr = s.stat?.homeRuns || 0, hbp = s.stat?.hitByPitch || 0;
-    const had = out[s.player.id] || [0, 0];
-    if (hr || hbp) out[s.player.id] = [Math.max(had[0], hr), Math.max(had[1], hbp)];
+  for (const { player, stat = {} } of d.stats?.[0]?.splits || []) {
+    const row = { pa: stat.plateAppearances || 0, hr: stat.homeRuns || 0, hbp: stat.hitByPitch || 0, age: stat.age };
+    if (!out[player.id] || out[player.id].pa < row.pa) out[player.id] = row;
   }
   return out;
 }

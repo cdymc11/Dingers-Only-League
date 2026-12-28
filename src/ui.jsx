@@ -72,23 +72,27 @@ export async function share(title, url) {
 
 const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Player finder used by the draft, moves and roster edits.
-export function PlayerPicker({ stats, taken, type, onPick, action = 'Add' }) {
+// In the draft it shows last season; elsewhere, once games begin, this season.
+export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', drafting, queue, onQueue }) {
   const [q, setQ] = useState('');
+  const [rookies, setRookies] = useState(false);
   const i = type === 'hr' ? 0 : 1, words = flat(q).split(/\s+/).filter(Boolean);
   if (!stats) return <Loading text="Loading players" />;
-  const now = {};
-  for (const [id, ev] of Object.entries(stats.events)) now[id] = ev.reduce((s, e) => s + e[i + 1], 0);
-  const begun = !!stats.lastDay;
+  const current = !drafting && !!stats.lastDay;
+  const count = (id) => (current ? (stats.events[id] || []).reduce((s, e) => s + e[i + 1], 0) : stats.prior[id]?.[i] || 0);
   const list = Object.entries(stats.players)
-    .filter(([id, p]) => !taken.has(Number(id)) && words.every((w) => flat(p[0] + ' ' + p[1]).includes(w)))
-    .map(([id, p]) => ({ id: Number(id), name: p[0], mlb: p[1], pos: p[2], last: stats.prior[id]?.[i] || 0, now: now[id] || 0 }))
-    .sort((a, b) => b.now + b.last - a.now - a.last || a.name.localeCompare(b.name)).slice(0, 60);
+    .filter(([id, p]) => !taken.has(Number(id)) && words.every((w) => flat(p[0] + ' ' + p[1]).includes(w)) && (!rookies || stats.proj?.[id]?.[2] !== undefined))
+    .map(([id, p]) => { const j = stats.proj?.[id]; return { id: Number(id), name: p[0], mlb: p[1], pos: p[2], n: count(id), proj: j ? j[i] : null, maybe: j?.[2] !== undefined }; })
+    .sort((a, b) => (current && b.n - a.n) || (b.proj ?? -1) - (a.proj ?? -1) || b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
+  const queued = new Set((queue || []).map((x) => x.id));
   return <div>
     <input class="search" type="search" placeholder="Search players or teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
-    <div class="cols"><span>Player</span><span>{stats.season - 1} {type.toUpperCase()}</span>{begun && <span>{stats.season}</span>}<span /></div>
-    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small></div>
-      <span class="num">{p.last}</span>{begun && <span class="num">{p.now}</span>}
-      <Btn kind="mini gold" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn></li>)}</ul>
+    {drafting && <label class="check"><input type="checkbox" checked={rookies} onChange={(e) => setRookies(e.target.checked)} />Rookies and part-timers only</label>}
+    <div class="cols"><span>{type.toUpperCase()}</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span style={{ minWidth: 40 }} />}{onPick && <span style={{ minWidth: 58 }} />}</div>
+    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
+      <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
+      {onQueue && <button type="button" class="star" aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
+      {onPick && <Btn kind="mini gold" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}
   </div>;
 }

@@ -2,10 +2,11 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut, sendPasswordResetEmail, updateProfile, deleteUser, reauthenticateWithCredential, EmailAuthProvider,
+  GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup,
 } from 'firebase/auth';
 import {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-  onSnapshot, writeBatch, runTransaction,
+  onSnapshot, writeBatch, runTransaction, serverTimestamp,
 } from 'firebase/firestore';
 import { firebaseConfig } from './config.js';
 import { DEFAULT_SETTINGS, DEFAULT_RULES, buildOrder } from './lib/scoring.js';
@@ -23,7 +24,7 @@ const L = (id, ...rest) => doc(db, 'leagues', id, ...rest);
 const Lc = (id, name) => collection(db, 'leagues', id, name);
 const mine = (id) => doc(db, 'users', auth.currentUser.uid, 'leagues', id);
 const uid = () => auth.currentUser.uid;
-const myName = () => auth.currentUser.displayName || 'Player';
+const myName = () => (auth.currentUser.displayName || 'Player').trim().slice(0, 30);
 const rid = () => doc(collection(db, 'x')).id;
 
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -41,6 +42,16 @@ export async function signUp(name, email, pw) {
   await updateProfile(user, { displayName: name.trim() });
   return user;
 }
+export const signInGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+// Only offer Google once it's switched on in the Firebase console.
+export async function googleReady() {
+  if (EMU) return true;
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${firebaseConfig.apiKey}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ providerId: 'google.com', continueUri: `https://${firebaseConfig.authDomain}/__/auth/handler` }),
+  });
+  return r.ok;
+}
+export const hasPassword = () => !!auth.currentUser?.providerData.some((p) => p.providerId === 'password');
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
 export const logOut = () => signOut(auth);
 
@@ -55,7 +66,8 @@ export async function renameMe(name, leagueIds) {
 
 export async function deleteAccount(password, leagueIds) {
   const user = auth.currentUser;
-  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (hasPassword()) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  else await reauthenticateWithPopup(user, new GoogleAuthProvider());
   const joined = [];
   for (const id of leagueIds) {
     const s = await getDoc(L(id)).catch(() => null);
@@ -77,6 +89,10 @@ export function friendly(e) {
     'auth/invalid-email': 'That email address doesn’t look right.',
     'auth/weak-password': 'Use at least 6 characters for the password.',
     'auth/too-many-requests': 'Too many tries. Wait a few minutes, then try again.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups, or use email instead.',
+    'auth/popup-closed-by-user': 'The Google window closed before you finished. Try again.',
+    'auth/cancelled-popup-request': 'The Google window closed before you finished. Try again.',
+    'auth/user-mismatch': 'That’s a different Google account. Choose the one you signed in with.',
     'auth/network-request-failed': 'No connection. Check your signal and try again.',
     'permission-denied': 'That change wasn’t allowed. Someone may have changed it first, so check and try again.',
     unavailable: 'No connection. Check your signal and try again.',
@@ -131,7 +147,7 @@ export function watchLeague(id, on, bad) {
   const list = (key) => onSnapshot(Lc(id, key), (s) => on(key, s.docs.map((d) => ({ id: d.id, ...d.data() }))), bad);
   const stops = [
     onSnapshot(L(id), (s) => (s.exists() ? on('league', { id, ...s.data() }) : bad({ code: 'gone' })), bad),
-    onSnapshot(L(id, 'draft', 'state'), (s) => on('draft', s.data() || null), bad),
+    onSnapshot(L(id, 'draft', 'state'), (s) => on('draft', s.data({ serverTimestamps: 'estimate' }) || null), bad),
     ...['members', 'teams', 'players', 'moves'].map(list),
   ];
   return () => stops.forEach((f) => f());
@@ -186,12 +202,13 @@ export async function removeTeam(id, team, players, moves) {
   players.filter((p) => p.teamId === team.id).forEach((p) => b.delete(L(id, 'players', p.id)));
   moves.filter((m) => m.teamId === team.id).forEach((m) => b.delete(L(id, 'moves', m.id)));
   if (team.ownerUid) b.update(L(id, 'members', team.ownerUid), { teamId: null });
+  b.delete(L(id, 'queues', team.id));
   b.delete(L(id, 'teams', team.id));
   await b.commit();
 }
 export async function deleteLeague(league) {
   const refs = [];
-  for (const c of ['players', 'moves', 'draft', 'teams', 'members']) (await getDocs(Lc(league.id, c))).forEach((d) => refs.push(d.ref));
+  for (const c of ['players', 'moves', 'draft', 'teams', 'members']) (await getDocs(Lc(league.id, c))).forEach((d) => { refs.push(d.ref); if (c === 'teams') refs.push(L(league.id, 'queues', d.id)); });
   const me = L(league.id, 'members', uid()).path;
   const rest = refs.filter((r) => r.path !== me);
   while (rest.length) { const b = writeBatch(db); rest.splice(0, 200).forEach((r) => b.delete(r)); await b.commit(); }
@@ -237,13 +254,28 @@ export const undoMove = (id, m) => runTransaction(db, async (tx) => {
 
 // ---- Draft ----------------------------------------------------------------
 const draftRef = (id) => L(id, 'draft', 'state');
-export const startDraft = (league, teamIds, format) => updateDoc(draftRef(league.id), {
-  status: 'active', format, current: 0, counts: {}, lastPick: null,
+export const watchQueue = (id, teamId, fn) => onSnapshot(L(id, 'queues', teamId), (s) => fn(s.data()?.items || []), () => fn([]));
+// Read inside a transaction on purpose. A plain read rides on the page's long-open connection,
+// and the rules then judge "is time up?" by when that connection started.
+export const getQueue = (id, teamId) => runTransaction(db, async (tx) => (await tx.get(L(id, 'queues', teamId))).data()?.items || []);
+export const saveQueue = (id, teamId, items) => setDoc(L(id, 'queues', teamId), { items: items.slice(0, 60).map(({ id, name, type }) => ({ id, name, type })) });
+
+// Phone clocks can be off, so the countdown follows the server's.
+let skew = 0;
+export const serverNow = () => Date.now() + skew;
+export async function syncClock() {
+  const t = Date.now(), r = await fetch('/', { method: 'HEAD', cache: 'no-store' }), at = Date.parse(r.headers.get('date'));
+  if (at) skew = at + 500 - (t + Date.now()) / 2;
+}
+
+export const startDraft = (league, teamIds, format, clock) => updateDoc(draftRef(league.id), {
+  status: 'active', format, ...clock, turnStartedAt: serverTimestamp(), current: 0, counts: {}, lastPick: null,
   order: buildOrder(teamIds, Number(league.settings.hrSlots) + Number(league.settings.hbpSlots), format),
 });
-export const setDraft = (id, patch) => updateDoc(draftRef(id), patch);
+// Anything the commissioner changes mid-draft gives the team on the clock a fresh turn.
+export const setDraft = (id, patch) => updateDoc(draftRef(id), { ...patch, turnStartedAt: serverTimestamp() });
 
-export const makePick = (league, player, type, expected) => runTransaction(db, async (tx) => {
+export const makePick = (league, player, type, expected, auto = false) => runTransaction(db, async (tx) => {
   const d = (await tx.get(draftRef(league.id))).data();
   if (d.status !== 'active') throw new Error('The draft isn’t running right now.');
   if (d.current !== expected) throw new Error('That pick was just made. Check who’s up now.');
@@ -251,8 +283,8 @@ export const makePick = (league, player, type, expected) => runTransaction(db, a
   const teamId = d.order[d.current], key = `${teamId}_${type}`, n = (d.counts[key] || 0) + 1;
   if (n > league.settings[type + 'Slots']) throw new Error(`That team’s ${type.toUpperCase()} spots are full.`);
   const pid = 'p' + player.id;
-  tx.set(L(league.id, 'players', pid), spotDoc(player, teamId, type, { pickNo: d.current }));
-  tx.update(draftRef(league.id), { current: d.current + 1, lastPick: pid, counts: { ...d.counts, [key]: n }, status: d.current + 1 === d.order.length ? 'done' : 'active' });
+  tx.set(L(league.id, 'players', pid), spotDoc(player, teamId, type, { pickNo: d.current, ...(auto ? { auto: true, by: uid() } : {}) }));
+  tx.update(draftRef(league.id), { turnStartedAt: serverTimestamp(), current: d.current + 1, lastPick: pid, counts: { ...d.counts, [key]: n }, status: d.current + 1 === d.order.length ? 'done' : 'active' });
 });
 
 export const undoPick = (id, players) => runTransaction(db, async (tx) => {
@@ -261,7 +293,7 @@ export const undoPick = (id, players) => runTransaction(db, async (tx) => {
   if (!last) throw new Error('There’s no pick to undo.');
   const key = `${last.teamId}_${last.type}`;
   tx.delete(L(id, 'players', last.id));
-  tx.update(draftRef(id), { current: d.current - 1, status: 'active', counts: { ...d.counts, [key]: d.counts[key] - 1 }, lastPick: players.find((p) => p.pickNo === d.current - 2)?.id || null });
+  tx.update(draftRef(id), { turnStartedAt: serverTimestamp(), current: d.current - 1, status: 'active', counts: { ...d.counts, [key]: d.counts[key] - 1 }, lastPick: players.find((p) => p.pickNo === d.current - 2)?.id || null });
 });
 
 export async function resetDraft(id, players, moves) {

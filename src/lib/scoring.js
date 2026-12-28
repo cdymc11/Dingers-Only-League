@@ -107,7 +107,7 @@ export function history(teams, spots, stats, settings, from, to) {
 }
 
 // Season-end projection: what a player has already scored for the team, plus the
-// rest of the season at a blend of last year's rate and this year's pace.
+// rest of the season at a blend of the preseason projection and this year's pace.
 // The 1.6 multiplier and 0.9 cap come from the original Dingers Only site.
 export function projectSpot(spot, stats, settings, today) {
   const soFar = spotCount(spot, stats, settings);
@@ -115,7 +115,8 @@ export function projectSpot(spot, stats, settings, today) {
   const total = daysBetween(stats.seasonStart, stats.seasonEnd) + 1;
   const gone = Math.min(total, Math.max(0, daysBetween(stats.seasonStart, today) + 1));
   const f = gone / total;
-  const prior = stats.prior?.[spot.playerId]?.[spot.type === 'hr' ? 0 : 1] ?? 0;
+  const i = spot.type === 'hr' ? 0 : 1;
+  const prior = stats.proj?.[spot.playerId]?.[i] ?? stats.prior?.[spot.playerId]?.[i] ?? 0;
   const season = countBetween(stats, spot.playerId)[spot.type];
   const w = Math.min(0.9, f * 1.6);
   const full = f > 0 ? w * (season / f) + (1 - w) * prior : prior;

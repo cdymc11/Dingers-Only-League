@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { DEFAULT_SETTINGS } from '../lib/scoring.js';
 import { baseballToday } from '../lib/mlb.js';
 import { useStats } from '../stats.js';
 import { Badge, Btn, Empty, Loading, toast, useSave } from '../ui.jsx';
 import { Standings, Players, Recent, TeamPage, PlayerSheet } from './season.jsx';
-import { Draft } from './draft.jsx';
+import { Draft, useAutoDraft } from './draft.jsx';
 import { More, Projected, History, Rules, People } from './more.jsx';
 import { Commish } from './commish.jsx';
 
@@ -21,10 +21,17 @@ export function League({ id, tab, arg, user, leagues }) {
   const [lost, setLost] = useState(null);
   const [player, setPlayer] = useState(null);
   useEffect(() => db.watchLeague(id, (k, v) => setD((x) => ({ ...x, [k]: v })), (e) => setLost(e.code || 'error')), [id]);
+  const [queue, showQueue] = useState([]);
+  // Quick taps build on each other instead of on whatever was last drawn.
+  const queueNow = useRef([]);
+  const setQueue = (q) => { queueNow.current = q; showQueue(q); };
+  const editQueue = (teamId, fn) => { const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
   const { stats, games, error, live } = useStats(d.league?.season);
   const entry = leagues.find((l) => l.id === id);
   useEffect(() => { if (d.league && entry && entry.name !== d.league.name) db.syncName(id, d.league.name).catch(() => {}); }, [d.league?.name, entry?.name]);
   const ready = NEED.every((k) => d[k] !== undefined);
+  const myTeamId = d.teams?.find((t) => t.ownerUid === user.uid)?.id;
+  useEffect(() => { setQueue([]); if (myTeamId) return db.watchQueue(id, myTeamId, setQueue); }, [id, myTeamId]);
 
   const ctx = useMemo(() => {
     if (!ready) return null;
@@ -35,8 +42,9 @@ export function League({ id, tab, arg, user, leagues }) {
     return { id, league: { ...d.league, settings }, settings, draft: d.draft, members: d.members, moves: d.moves, teams, spots,
       teamOf: Object.fromEntries(teams.map((t) => [t.id, t])), myTeam: teams.find((t) => t.ownerUid === user.uid),
       taken: new Set(spots.filter((s) => !s.droppedOn).map((s) => s.playerId)),
-      isCommish: d.league.ownerUid === user.uid, user, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
-  }, [d, stats, games, live, user]);
+      isCommish: d.league.ownerUid === user.uid, queue, editQueue, user, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
+  }, [d, stats, games, live, user, queue]);
+  useAutoDraft(ctx);
 
   if (lost) return <main class="page"><Empty title="You can’t open this league">It may have been deleted, or the commissioner may have removed you. If neither sounds right, check your connection and try again.</Empty>
     <div class="row-btns"><Btn onClick={() => go('/')}>My leagues</Btn>{lost !== 'unavailable' && entry && <Btn onClick={() => { db.forgetLeague(id); go('/'); }}>Take it off my list</Btn>}</div></main>;
@@ -46,12 +54,14 @@ export function League({ id, tab, arg, user, leagues }) {
   const nav = [['standings', 'Standings'], ['players', 'Players'], ['recent', 'Recent'], drafting ? ['draft', 'Draft'] : ['team', 'My team'], ['more', 'More']];
   const on = ['projected', 'history', 'rules', 'people', 'commish'].includes(tab) || (tab === 'draft' && !drafting) ? 'more' : tab;
   const Page = { standings: Standings, players: Players, recent: Recent, team: TeamPage, draft: Draft, more: More, projected: Projected, history: History, rules: Rules, people: People, commish: Commish }[tab] || Standings;
+  const myTurn = ctx.draft?.status === 'active' && ctx.myTeam && ctx.draft.order[ctx.draft.current] === ctx.myTeam.id;
   const locked = !ctx.myTeam && !(ctx.isCommish && ['commish', 'people', 'more'].includes(tab));
 
   return <>
     <header class="top"><button type="button" onClick={() => go('/')} aria-label="My leagues">‹</button><h1>{ctx.league.name}</h1>{live ? <span class="live">Live</span> : <span class="season">{ctx.league.season}</span>}</header>
     <main class="page league">
       {error && !stats && <p class="note">{error}</p>}
+      {myTurn && tab !== 'draft' && <a class="banner" href={`#/l/${id}/draft`}>You’re on the clock. Make your pick.</a>}
       {locked && <PickTeam ctx={ctx} />}
       {!(locked && ctx.teams.some((t) => !t.ownerUid)) && <Page ctx={ctx} arg={arg} />}
     </main>

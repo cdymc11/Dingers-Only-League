@@ -5,7 +5,7 @@ on:
     - cron: '23 7,11,17,23 * * *'
   workflow_dispatch:
   push:
-    paths: [scripts/update-stats.mjs, src/lib/mlb.js, .github/workflows/stats.yml]
+    paths: [scripts/update-stats.mjs, src/lib/mlb.js, src/lib/projections.js, .github/workflows/stats.yml]
 
 permissions:
   contents: write

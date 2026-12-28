@@ -17,3 +17,11 @@ See README.md for the layout and commands.
 - An empty day from the MLB feed never erases points (`applyDay`).
 - Projection constants (1.6 multiplier, 0.9 cap) come from the original site. Don't change them unless asked.
 - No MLB logos or player photos, because this is headed for the App Store.
+- Draft clock: `draft/state` has `pickSeconds`, `autoPick` and `turnStartedAt` (server time). There is no server: when time
+  runs out, a phone that has the app open makes the pick (owner's first, then commissioner's, then anyone's) and the rules
+  check it, including that it takes the top free player in that team's queue.
+- `queues/{teamId}` is private until that team's time is up. Read other teams' queues with `getQueue` (a transaction),
+  never a plain `getDoc`: on a long-open page the rules see an old `request.time`.
+- Projections (`src/lib/projections.js`) use three seasons of MLB and minor-league stats, backtested on 2026. A third number
+  means "if he plays regularly". Bump `PROJ_VERSION` when changing them.
+- The Google button only shows if Google is enabled in Firebase Authentication.

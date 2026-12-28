@@ -91,6 +91,32 @@ service cloud.firestore {
         allow update: if isMember(l) && doc == 'state' && validAdvance(l);
       }
 
+      // Each owner's private wish list. Others can only see it in the moment it's
+      // needed: that team is on the clock, time is up and auto-pick is on.
+      match /queues/{t} {
+        allow get: if isMember(l) && (team(l, t).ownerUid == me() || timeUp(l, t));
+        allow create, update: if isMember(l) && team(l, t).ownerUid == me()
+          && request.resource.data.keys().hasOnly(['items'])
+          && request.resource.data.items is list && request.resource.data.items.size() <= 60;
+        allow delete: if isCommish(l);
+      }
+      function timeUp(l, t) {
+        let d = draftNow(l);
+        return d.status == 'active' && d.get('autoPick', false) == true && d.get('pickSeconds', 0) > 0
+          && d.order[d.current] == t
+          && request.time > d.turnStartedAt + duration.value(d.pickSeconds, 's');
+      }
+      // An auto-pick has to take the top queued player if he's still available and fits.
+      function followsQueue(l, t, p) {
+        let q = /databases/$(db)/documents/leagues/$(l)/queues/$(t);
+        return !exists(q) || get(q).data.items.size() == 0 || topOk(l, t, p, get(q).data.items[0]);
+      }
+      function topOk(l, t, p, first) {
+        return p == 'p' + string(first.id)
+          || exists(/databases/$(db)/documents/leagues/$(l)/players/$('p' + string(first.id)))
+          || draftNow(l).counts.get(t + '_' + first.type, 0) >= league(l).settings[first.type + 'Slots'];
+      }
+
       match /moves/{m} {
         allow read: if isMember(l);
         allow write: if isCommish(l);
@@ -102,14 +128,16 @@ service cloud.firestore {
         let after = getAfter(/databases/$(db)/documents/leagues/$(l)/draft/state).data;
         let r = request.resource.data;
         return d.status == 'active'
-          && r.keys().hasOnly(['playerId', 'name', 'teamId', 'type', 'pickNo', 'addedOn', 'droppedOn'])
+          && r.keys().hasOnly(['playerId', 'name', 'teamId', 'type', 'pickNo', 'addedOn', 'droppedOn', 'auto', 'by'])
           && p == 'p' + string(r.playerId)
           && shortText(r.name, 60)
           && r.type in ['hr', 'hbp']
           && r.addedOn == null && r.droppedOn == null
           && r.pickNo == d.current
           && r.teamId == d.order[d.current]
-          && team(l, r.teamId).ownerUid == me()
+          && (team(l, r.teamId).ownerUid == me()
+              || (r.get('auto', false) == true && r.get('by', '') == me()
+                  && timeUp(l, r.teamId) && followsQueue(l, r.teamId, p)))
           && after.current == d.current + 1
           && after.lastPick == p;
       }
@@ -119,7 +147,8 @@ service cloud.firestore {
         let pick = getAfter(/databases/$(db)/documents/leagues/$(l)/players/$(now.lastPick)).data;
         let key = pick.teamId + '_' + pick.type;
         return was.status == 'active'
-          && changed().hasOnly(['current', 'counts', 'lastPick', 'status'])
+          && changed().hasOnly(['current', 'counts', 'lastPick', 'status', 'turnStartedAt'])
+          && (was.get('pickSeconds', 0) == 0 || now.get('turnStartedAt', null) == request.time)
           && now.current == was.current + 1
           && !exists(/databases/$(db)/documents/leagues/$(l)/players/$(now.lastPick))
           && pick.pickNo == was.current

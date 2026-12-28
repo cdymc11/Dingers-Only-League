@@ -7,8 +7,8 @@ const iso = (n) => new Date(Date.now() - 6 * 3600e3 + n * 864e5).toLocaleDateStr
 const today = iso(0);
 
 const names = ['Ace Hammer', 'Beau Longball', 'Cruz Moonshot', 'Dex Upperdeck', 'Eli Fencer', 'Finn Tater', 'Gio Bomba', 'Hank Yardley', 'Ivan Plunk', 'Jose Peña', 'Kip Bruiser', 'Lou Bruise', 'Max Welt', 'Ned Crowder', 'Obi Slugger', 'Pat Warning-Track'];
-const stats = { season: 2027, updated: new Date().toISOString(), seasonStart: iso(-20), seasonEnd: iso(150), lastDay: iso(-1), players: {}, prior: {}, events: {} };
-names.forEach((n, i) => { const id = 100 + i; stats.players[id] = [n, ['NYY', 'BOS', 'LAD', 'SEA'][i % 4], 'OF']; stats.prior[id] = [40 - i * 2, i];
+const stats = { season: 2027, updated: new Date().toISOString(), seasonStart: iso(-20), seasonEnd: iso(150), lastDay: iso(-1), players: {}, prior: {}, events: {}, proj: {} };
+names.forEach((n, i) => { const id = 100 + i; stats.players[id] = [n, ['NYY', 'BOS', 'LAD', 'SEA'][i % 4], 'OF']; stats.prior[id] = [40 - i * 2, i]; stats.proj[id] = i === 14 ? [15, 3, 0.4] : [38 - i * 2, i];
   stats.events[id] = Array.from({ length: 20 }, (_, d) => [iso(d - 20), (d + i) % (3 + (i % 4)) ? 0 : 1, (d + i) % 9 ? 0 : 1]).filter((e) => e[1] || e[2]); });
 const team = (a, s) => ({ team: { abbreviation: a }, score: s });
 
@@ -28,7 +28,7 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
         return r.fulfill({ json: { dates: live ? [{ games: [{ gamePk: 1, gameType: 'R', officialDate: today, gameDate: new Date().toISOString(), status: { abstractGameState: 'Live', detailedState: 'In Progress' }, linescore: { currentInning: 7, inningState: 'Bottom' }, teams: { away: team('NYY', 5), home: team('BOS', 3) } }] }] : [] } }); });
       const p = await c.newPage(); pages.push(p); p.setDefaultTimeout(9000);
       p.on('pageerror', (e) => errs.push(`${who}: ${e.message}`));
-      p.on('console', (m) => m.type() === 'error' && errs.push(`${who} console: ${m.text().slice(0, 300)}`));
+      p.on('console', (m) => (m.type() === 'error' || m.text().includes('retry')) && errs.push(`${who} console: ${m.text().slice(0, 300)}`));
       return p;
     };
     const shot = async (p, n) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${n} scrolls sideways by ${over}px`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }); };
@@ -53,17 +53,23 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
 
     step = 'edit team'; await amy.goto(base + 'team'); await btn(amy, 'Edit name and badge').click(); await amy.getByLabel('Team name').fill('Amy’s Moonshots'); await shot(amy, '06-edit-team'); await btn(amy, 'Save team').click(); await amy.getByRole('heading', { name: 'Amy’s Moonshots' }).waitFor();
 
-    step = 'draft'; await amy.goto(base + 'draft'); await amy.getByText('The draft hasn’t started').waitFor();
+    step = 'draft'; await amy.goto(base + 'draft'); await amy.getByText('Get ready to draft').waitFor(); assert(await btn(amy, 'Continue with Google').count() === 0);
+    await btn(amy, 'Queue Dex Upperdeck').click(); await btn(amy, 'Queue Obi Slugger').click(); await btn(amy, 'Queue Eli Fencer').click(); await shot(amy, '07a-prep');
+    await btn(amy, 'My queue (3)').click(); await btn(amy, 'Move Eli Fencer up').click(); await amy.locator('.prow', { hasText: 'Eli' }).locator('.rk', { hasText: '2' }).waitFor(); await btn(amy, 'Remove Obi Slugger from queue').click(); await btn(amy, 'My queue (2)').waitFor(); await shot(amy, '07b-queue');
     await boss.goto(base + 'draft'); await btn(boss, 'Start the draft').click(); await btn(boss, 'Start').click();
     await boss.getByText('You’re up').waitFor(); await shot(boss, '07-draft-up');
     const pick = async (p, name) => { await p.getByPlaceholder('Search players or teams').fill(name.split(' ')[1].replace('ñ', 'n')); await btn(p, `Pick ${name}`).click(); await p.getByRole('button', { name: /^Draft for/ }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); };
-    await btn(amy, 'Pick Beau Longball').click(); await amy.getByText('It isn’t your turn yet.').waitFor(); await btn(amy, 'Close').click();
+    await btn(amy, 'Queue Beau Longball').waitFor(); assert.equal(await amy.getByRole('button', { name: /^Pick / }).count(), 0, 'no pick buttons out of turn'); await boss.getByRole('timer').waitFor();
     await pick(boss, names[0]); await amy.getByText('You’re up').waitFor();
     assert.equal(await btn(amy, 'Pick Ace Hammer').count(), 0, 'taken player hidden');
     await pick(amy, names[9]); await boss.getByText('Team 3 is up').waitFor();
     await pick(boss, names[2]); await btn(boss, 'Undo last pick').click(); await boss.getByText('Last pick undone').waitFor(); await pick(boss, names[2]);
     await boss.getByText('Round 2, pick 1').waitFor(); await pick(boss, names[3]);
-    await amy.getByText('You’re up').waitFor(); await pick(amy, names[4]); await boss.getByText('Round 2, pick 3').waitFor(); await pick(boss, names[5]);
+    await amy.getByText('You’re up').waitFor();
+    step = 'missing person gets auto-picked from queue'; await amy.goto('about:blank'); await btn(boss, 'Timer').click(); await boss.getByLabel('Time per pick').selectOption('30'); await btn(boss, 'Save timer').click(); await boss.waitForTimeout(1500); await shot(boss, '07c-timer');
+    await boss.getByText('Round 2, pick 3').waitFor({ timeout: 45000 }); await btn(boss, 'Board').click(); await boss.locator('.picks-grid li', { hasText: 'Eli Fencer' }).getByText('auto').waitFor(); await btn(boss, 'Available').click();
+    await btn(boss, 'Timer').click(); await boss.getByLabel('Time per pick').selectOption('300'); await btn(boss, 'Save timer').click(); await boss.locator('dialog').waitFor({ state: 'detached' });
+    step = 'draft continues'; await amy.goto(base + 'draft'); await boss.getByText('Round 2, pick 3').waitFor(); await pick(boss, names[5]);
     await boss.getByText('Round 3, pick 1').waitFor(); await btn(boss, 'HBP (1 left)').click(); await pick(boss, names[8]);
     await btn(amy, 'Board').click(); await amy.getByText('On the clock').waitFor(); await shot(amy, '08-board'); await btn(amy, 'Available').click();
     await amy.getByText('You’re up').waitFor(); await pick(amy, names[10]); await boss.getByText('Round 3, pick 3').waitFor(); await pick(boss, names[11]);

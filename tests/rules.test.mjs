@@ -1,7 +1,7 @@
 import test, { before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails as no, assertSucceeds as yes } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 let env;
 const as = (u) => env.authenticatedContext(u).firestore();
@@ -104,4 +104,38 @@ test('draft: right team, right turn, no duplicates, roster limits, clean finish'
   await no(pick('amy', { pid: 4, type: 'hbp', n: 3, team: 't1', counts: { t1_hr: 1, t2_hr: 1, t2_hbp: 1, t1_hbp: 1 } }));
   await yes(pick('amy', { pid: 4, type: 'hbp', n: 3, team: 't1', done: true, counts: { t1_hr: 1, t2_hr: 1, t2_hbp: 1, t1_hbp: 1 } }));
   await no(pick('amy', { pid: 5, n: 4, team: 't1', counts: {} }));
+});
+
+const T = Timestamp;
+const auto = (uid, o) => pick(uid, { ...o, spot: { auto: true, by: uid }, state: { turnStartedAt: serverTimestamp() } });
+const timed = (secsAgo, x = {}) => updateDoc(D(as('boss'), 'draft', 'state'), { status: 'active', order: ['t1', 't2', 't2', 't1'], pickSeconds: 30, autoPick: true, turnStartedAt: T.fromMillis(Date.now() - secsAgo * 1000), ...x });
+const q = (uid, t, ...ids) => setDoc(D(as(uid), 'queues', t), { items: ids.map((id) => ({ id, name: 'X', type: 'hr' })) });
+test('queues are private until the clock runs out', async () => {
+  await yes(q('amy', 't1', 9)); await no(q('bob', 't1', 8)); await yes(getDoc(D(as('amy'), 'queues', 't1')));
+  await no(getDoc(D(as('bob'), 'queues', 't1'))); await no(getDoc(D(as('boss'), 'queues', 't1'))); await no(getDoc(D(as('eve'), 'queues', 't1')));
+  await yes(timed(5)); await no(getDoc(D(as('bob'), 'queues', 't1')));
+  await yes(timed(60)); await yes(getDoc(D(as('bob'), 'queues', 't1'))); await no(getDoc(D(as('amy'), 'queues', 't2'))); await no(getDoc(D(as('eve'), 'queues', 't1')));
+  await yes(timed(60, { autoPick: false })); await no(getDoc(D(as('bob'), 'queues', 't1')));
+});
+test('auto-pick: only after time, only when on, and it must follow the queue', async () => {
+  const c = { t1_hr: 1 };
+  await yes(q('amy', 't1', 9));
+  await yes(timed(5)); await no(auto('bob', { pid: 9, n: 0, team: 't1', counts: c }));
+  await yes(timed(60, { autoPick: false })); await no(auto('bob', { pid: 9, n: 0, team: 't1', counts: c }));
+  await yes(timed(60)); await no(auto('bob', { pid: 5, n: 0, team: 't1', counts: c })); await no(auto('eve', { pid: 9, n: 0, team: 't1', counts: c }));
+  await no(pick('bob', { pid: 9, n: 0, team: 't1', counts: c, state: { turnStartedAt: serverTimestamp() } }));
+  await no(pick('bob', { pid: 9, n: 0, team: 't1', counts: c, spot: { auto: true, by: 'amy' }, state: { turnStartedAt: serverTimestamp() } }));
+  await yes(auto('bob', { pid: 9, n: 0, team: 't1', counts: c }));
+  // Bob's own turn: he can't stretch his clock, and he can pick normally.
+  await no(pick('bob', { pid: 2, n: 1, team: 't2', counts: { ...c, t2_hr: 1 } }));
+  await no(pick('bob', { pid: 2, n: 1, team: 't2', counts: { ...c, t2_hr: 1 }, state: { turnStartedAt: T.fromMillis(Date.now() + 9e6) } }));
+  await yes(pick('bob', { pid: 2, n: 1, team: 't2', counts: { ...c, t2_hr: 1 }, state: { turnStartedAt: serverTimestamp() } }));
+});
+test('auto-pick moves on when the queued player is gone or there is no queue', async () => {
+  await yes(q('amy', 't1', 9)); await yes(timed(60, { order: ['t2', 't1', 't1', 't2'] }));
+  await yes(pick('bob', { pid: 9, n: 0, team: 't2', counts: { t2_hr: 1 }, state: { turnStartedAt: serverTimestamp() } }));
+  await yes(updateDoc(D(as('boss'), 'draft', 'state'), { turnStartedAt: T.fromMillis(Date.now() - 60000) }));
+  await yes(auto('boss', { pid: 5, n: 1, team: 't1', counts: { t2_hr: 1, t1_hr: 1 } }));
+  await yes(updateDoc(D(as('boss'), 'draft', 'state'), { turnStartedAt: T.fromMillis(Date.now() - 60000) }));
+  await yes(auto('bob', { pid: 6, type: 'hbp', n: 2, team: 't1', counts: { t2_hr: 1, t1_hr: 1, t1_hbp: 1 } }));
 });

@@ -33,6 +33,7 @@ section, .page, .gate, form, .card { display: flex; flex-direction: column; gap:
 .btn { min-height: 46px; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--wall2); font-weight: 650; }
 .btn:active { transform: translateY(1px); } .btn:disabled { opacity: .45; cursor: default; }
 .btn.gold { background: var(--gold); border-color: var(--gold); color: #1c1500; } .btn.danger { background: #b93a28; border-color: #b93a28; color: #fff; } .btn.quiet-danger { background: none; color: var(--red); }
+.btn.google { background: #fff; border-color: #fff; color: #1f1f1f; display: flex; align-items: center; justify-content: center; gap: 10px; } .or { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: .9rem; } .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .btn.wide { width: 100%; } .btn.mini { min-height: 40px; min-width: 40px; padding: 6px 12px; font-size: .9rem; }
 .row-btns { display: flex; gap: 10px; } .row-btns > * { flex: 1; } .row-btns.tight > * { flex: 0 1 auto; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .field > span { font-weight: 600; font-size: .92rem; } .field small { color: var(--dim); }
@@ -60,7 +61,9 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 .board em { font-style: normal; font-weight: 700; font-size: .8rem; } em.win { color: var(--gold); } em.lose { color: var(--red); }
 .list li + li { border-top: 1px solid var(--line); } .prow, .recent-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; width: 100%; } .prow .rk { margin-left: -6px; } .dropped { opacity: .72; } .dropped b { text-decoration: line-through; } .prow.open { color: var(--dim); }
 .sheet .prow, .sheet .list li { padding-inline: 0; } .num { font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; font-weight: 600; }
-.cols { display: flex; gap: 10px; padding: 10px 12px 4px; color: var(--dim); font-size: .8rem; } .cols span:first-child { flex: 1; } .cols span:last-child { width: 58px; } .cols span:not(:first-child):not(:last-child) { min-width: 44px; text-align: right; }
+.cols { display: flex; gap: 10px; padding: 10px 12px 4px; color: var(--dim); font-size: .8rem; } .cols span:first-child { flex: 1; } .cols span:not(:first-child) { min-width: 38px; text-align: right; }
+.prow .num { min-width: 38px; } .star { width: 40px; height: 40px; flex: none; font-size: 1.35rem; line-height: 1; color: var(--dim); } .star[aria-pressed=true] { color: var(--gold); } .who small.maybe { color: var(--gold); }
+.timer { margin-left: auto; } .clock .line1 { display: flex; align-items: center; gap: 10px; } .timer.hurry i { color: var(--red); } .banner { display: block; background: var(--gold); color: #1c1500; font-weight: 700; text-align: center; padding: 11px; border-radius: 10px; }
 .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; min-height: 54px; text-align: left; } .nav-row > span[aria-hidden] { color: var(--gold); font-size: 1.3rem; }
 .callout h2 { font-size: 1.8rem; }
 .team-head { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 12px; background: var(--wall); border: 1px solid var(--line); border-left: 6px solid var(--c); } .team-head > div { flex: 1; min-width: 0; } .team-head h2 { font-size: 1.8rem; overflow-wrap: anywhere; } .team-head p { color: var(--dim); }

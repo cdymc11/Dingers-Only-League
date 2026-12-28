@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
+import { chooseAuto, clockText } from '../src/lib/draft.js';
+import { projectAll } from '../src/lib/projections.js';
 import { applyDay, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
 
 const S = { ...DEFAULT_SETTINGS };
@@ -68,4 +70,21 @@ test('doubleheaders add up; resumed and postponed games are not double counted',
 });
 test('an empty feed never erases points', () => {
   assert.equal(applyDay(stats, { day: '2027-06-10', games: [], events: {} }), stats);
+});
+test('auto-pick: queue first, skipping taken players and full slots, then best likely projection', () => {
+  const st = { players: { 1: ['Star'], 2: ['Rookie'], 3: ['Plunk'] }, prior: {}, proj: { 1: [30, 1], 2: [35, 2, 0.4], 3: [5, 20] } };
+  const base = { stats: st, taken: new Set(), settings: { hrSlots: 1, hbpSlots: 1 }, teamId: 't', draft: { counts: {} } };
+  const name = (x) => { const r = chooseAuto({ ...base, ...x }); return r.player.name + '/' + r.type; };
+  assert.equal(name({}), 'Star/hr');
+  assert.equal(name({ queue: [{ id: 1, name: 'Star', type: 'hr' }, { id: 2, name: 'Rookie', type: 'hr' }], taken: new Set([1]) }), 'Rookie/hr');
+  assert.equal(name({ draft: { counts: { t_hr: 1 } }, queue: [{ id: 1, name: 'Star', type: 'hr' }] }), 'Plunk/hbp');
+  assert.equal(clockText(89200), '1:30'); assert.equal(clockText(3600e3 + 5000), '1:00:05');
+});
+test('projections: rookies use the minors, unknowns get average, pitchers none', () => {
+  const s = (pa, hr, hbp, age) => ({ pa, hr, hbp, age });
+  const hist = { 1: { 1: { 1: s(650, 45, 5, 28) }, 11: { 2: s(500, 35, 5, 23), 5: s(500, 4, 5, 23) } }, 2: { 1: { 1: s(650, 40, 5, 27) } }, 3: {} };
+  const p = projectAll(hist, { 1: ['Vet', '', 'DH'], 2: ['Masher', '', '1B'], 3: ['Ace', '', 'P'], 4: ['Import', '', 'OF'], 5: ['Slap', '', '2B'] });
+  assert.ok(p[1][0] > 25 && p[1].length === 2);
+  assert.ok(p[2][0] > p[4][0] && p[4][0] > p[5][0] && p[2].length === 3);
+  assert.equal(p[4][0], 12); assert.equal(p[3], undefined);
 });
