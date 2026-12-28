@@ -1,0 +1,39 @@
+name: Update MLB stats
+
+on:
+  schedule:
+    - cron: '23 7,11,17,23 * * *'
+  workflow_dispatch:
+  push:
+    paths: [scripts/update-stats.mjs, src/lib/mlb.js, .github/workflows/stats.yml]
+
+permissions:
+  contents: write
+
+concurrency: stats
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Results live on their own "data" branch, which the app reads.
+      - name: Get saved stats
+        run: |
+          git config user.name "stats-bot"
+          git config user.email "stats-bot@users.noreply.github.com"
+          if git fetch --depth 1 origin data; then
+            git worktree add ../data -B data FETCH_HEAD
+          else
+            git worktree add --detach ../data
+            cd ../data && git checkout --orphan data && git rm -rfq .
+          fi
+      - run: node scripts/update-stats.mjs ../data
+      - name: Save
+        run: |
+          cd ../data
+          git add -- *.json
+          git diff --cached --quiet || (git commit -qm "Stats update" && git push origin data)

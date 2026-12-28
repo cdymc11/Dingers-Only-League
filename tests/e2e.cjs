@@ -1,0 +1,117 @@
+// Full walk-through on a phone-sized screen, against local emulators. Run: npm run test:e2e
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const assert = require('assert');
+const SHOTS = process.env.SHOTS;
+const iso = (n) => new Date(Date.now() - 6 * 3600e3 + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const today = iso(0);
+
+const names = ['Ace Hammer', 'Beau Longball', 'Cruz Moonshot', 'Dex Upperdeck', 'Eli Fencer', 'Finn Tater', 'Gio Bomba', 'Hank Yardley', 'Ivan Plunk', 'Jose Peña', 'Kip Bruiser', 'Lou Bruise', 'Max Welt', 'Ned Crowder', 'Obi Slugger', 'Pat Warning-Track'];
+const stats = { season: 2027, updated: new Date().toISOString(), seasonStart: iso(-20), seasonEnd: iso(150), lastDay: iso(-1), players: {}, prior: {}, events: {} };
+names.forEach((n, i) => { const id = 100 + i; stats.players[id] = [n, ['NYY', 'BOS', 'LAD', 'SEA'][i % 4], 'OF']; stats.prior[id] = [40 - i * 2, i];
+  stats.events[id] = Array.from({ length: 20 }, (_, d) => [iso(d - 20), (d + i) % (3 + (i % 4)) ? 0 : 1, (d + i) % 9 ? 0 : 1]).filter((e) => e[1] || e[2]); });
+const team = (a, s) => ({ team: { abbreviation: a }, score: s });
+
+(async () => {
+  const srv = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort', '--host', '127.0.0.1'], { detached: true, stdio: 'ignore' });
+  const browser = await chromium.launch();
+  const errs = [];
+  let step = 'start', pages = [];
+  try {
+    await new Promise((r) => setTimeout(r, 1500));
+    const person = async (who) => {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      await c.route('**/2027.json', (r) => r.fulfill({ json: stats }));
+      await c.route('https://statsapi.mlb.com/**', (r) => { const u = r.request().url();
+        if (u.includes('boxscore')) return r.fulfill({ json: { teams: { away: { players: { a: { person: { id: 100 }, stats: { batting: { homeRuns: 2, hitByPitch: 0 } } } } }, home: {} } } });
+        const live = u.includes(today);
+        return r.fulfill({ json: { dates: live ? [{ games: [{ gamePk: 1, gameType: 'R', officialDate: today, gameDate: new Date().toISOString(), status: { abstractGameState: 'Live', detailedState: 'In Progress' }, linescore: { currentInning: 7, inningState: 'Bottom' }, teams: { away: team('NYY', 5), home: team('BOS', 3) } }] }] : [] } }); });
+      const p = await c.newPage(); pages.push(p); p.setDefaultTimeout(9000);
+      p.on('pageerror', (e) => errs.push(`${who}: ${e.message}`));
+      p.on('console', (m) => m.type() === 'error' && errs.push(`${who} console: ${m.text().slice(0, 300)}`));
+      return p;
+    };
+    const shot = async (p, n) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${n} scrolls sideways by ${over}px`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }); };
+    const btn = (p, name, exact = true) => p.getByRole('button', { name, exact });
+    const signup = async (p, name) => { await p.getByLabel('Your name').fill(name); await p.getByLabel('Email').fill(`${name.toLowerCase()}@example.com`); await p.getByLabel('Password').fill('secret12'); await p.locator('form .btn.gold').click(); };
+
+    step = 'sign up and create'; const boss = await person('boss');
+    await boss.goto('http://127.0.0.1:4173/'); await shot(boss, '01-signin');
+    await btn(boss, 'Create an account').click(); await signup(boss, 'Casey');
+    await btn(boss, 'Start a league').click(); await boss.getByLabel('League name').fill('Test Dingers');
+    for (let i = 0; i < 5; i++) await btn(boss, 'Fewer teams').click();
+    await shot(boss, '02-new-league'); await btn(boss, 'Create league').click();
+    await btn(boss, 'Take Team 1').click(); await boss.getByText('Draft day is next').waitFor(); await shot(boss, '03-predraft');
+
+    step = 'settings before draft'; const base = boss.url().replace(/standings$/, '');
+    await boss.goto(base + 'commish'); await boss.getByLabel('HR players').fill('2'); await btn(boss, 'Save settings').click(); await boss.getByText('Settings saved').waitFor(); await shot(boss, '04-commish');
+
+    step = 'invite'; await boss.goto(base + 'people'); const code = (await boss.locator('.code').innerText()).trim(); await shot(boss, '05-invite');
+    const amy = await person('amy'); await amy.goto(`http://127.0.0.1:4173/#/join/${code}`); await signup(amy, 'Amy');
+    await btn(amy, 'Join league').click(); await btn(amy, 'Take Team 2').click(); await amy.getByText('Draft day is next').waitFor();
+    assert(await amy.getByText('Casey').first().isVisible(), 'sees the other owner');
+
+    step = 'edit team'; await amy.goto(base + 'team'); await btn(amy, 'Edit name and badge').click(); await amy.getByLabel('Team name').fill('Amy’s Moonshots'); await shot(amy, '06-edit-team'); await btn(amy, 'Save team').click(); await amy.getByRole('heading', { name: 'Amy’s Moonshots' }).waitFor();
+
+    step = 'draft'; await amy.goto(base + 'draft'); await amy.getByText('The draft hasn’t started').waitFor();
+    await boss.goto(base + 'draft'); await btn(boss, 'Start the draft').click(); await btn(boss, 'Start').click();
+    await boss.getByText('You’re up').waitFor(); await shot(boss, '07-draft-up');
+    const pick = async (p, name) => { await p.getByPlaceholder('Search players or teams').fill(name.split(' ')[1].replace('ñ', 'n')); await btn(p, `Pick ${name}`).click(); await p.getByRole('button', { name: /^Draft for/ }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); };
+    await btn(amy, 'Pick Beau Longball').click(); await amy.getByText('It isn’t your turn yet.').waitFor(); await btn(amy, 'Close').click();
+    await pick(boss, names[0]); await amy.getByText('You’re up').waitFor();
+    assert.equal(await btn(amy, 'Pick Ace Hammer').count(), 0, 'taken player hidden');
+    await pick(amy, names[9]); await boss.getByText('Team 3 is up').waitFor();
+    await pick(boss, names[2]); await btn(boss, 'Undo last pick').click(); await boss.getByText('Last pick undone').waitFor(); await pick(boss, names[2]);
+    await boss.getByText('Round 2, pick 1').waitFor(); await pick(boss, names[3]);
+    await amy.getByText('You’re up').waitFor(); await pick(amy, names[4]); await boss.getByText('Round 2, pick 3').waitFor(); await pick(boss, names[5]);
+    await boss.getByText('Round 3, pick 1').waitFor(); await btn(boss, 'HBP (1 left)').click(); await pick(boss, names[8]);
+    await btn(amy, 'Board').click(); await amy.getByText('On the clock').waitFor(); await shot(amy, '08-board'); await btn(amy, 'Available').click();
+    await amy.getByText('You’re up').waitFor(); await pick(amy, names[10]); await boss.getByText('Round 3, pick 3').waitFor(); await pick(boss, names[11]);
+    await boss.getByText('Draft complete').waitFor();
+
+    step = 'standings and live'; await boss.goto(base + 'standings'); await boss.getByText('Live', { exact: true }).waitFor(); await shot(boss, '09-standings');
+    const pts = async (p, name) => Number(await p.locator('.board li', { hasText: name }).locator('.tiles').getAttribute('aria-label'));
+    const before = await pts(boss, 'Team 1');
+    const expect = [[0, 1], [5, 1], [8, 2]].reduce((s, [i, k]) => s + stats.events[100 + i].reduce((a, e) => a + e[k], 0), 2);
+    assert.equal(before, expect, 'live homers added to season total');
+    await boss.goto(base + 'recent'); await boss.getByText('Ace Hammer 2 HR').waitFor(); await shot(boss, '10-recent');
+
+    step = 'move'; await boss.goto(base + 'commish'); await btn(boss, 'Moves').click();
+    await boss.locator('select').first().selectOption({ label: 'Team 1' }); await boss.getByLabel('Dropping').selectOption({ label: 'Ace Hammer (HR)' });
+    await boss.getByLabel('Takes effect').fill(iso(-3)); await btn(boss, 'Add Hank Yardley').click(); await btn(boss, 'Make the move').click(); await boss.getByText('Hank Yardley in, Ace Hammer out').waitFor(); await shot(boss, '11-moves');
+    await boss.goto(base + 'standings'); const hr = (i, f) => stats.events[100 + i].filter(f).reduce((a, e) => a + e[1], 0);
+    const moved = expect - 2 - hr(0, (e) => e[0] >= iso(-3)) + hr(7, (e) => e[0] >= iso(-3));
+    await boss.waitForTimeout(300); assert.equal(await pts(boss, 'Team 1'), moved, 'dropped frozen, added from zero');
+    await boss.goto(base + 'team'); await boss.getByText(/dropped/).first().waitFor(); await shot(boss, '12-team');
+    await boss.goto(base + 'commish'); await btn(boss, 'Moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet.').waitFor();
+    await boss.goto(base + 'standings'); assert.equal(await pts(boss, 'Team 1'), expect, 'undo restores');
+
+    step = 'scoring change'; await boss.goto(base + 'commish'); await boss.getByLabel('Points per HR').fill('2'); await btn(boss, 'Save settings').click(); await btn(boss, 'Save changes').click(); await boss.locator('dialog').waitFor({ state: 'detached' });
+    await btn(boss, 'Teams').click(); await btn(boss, /^.*Team 3/).click(); await boss.getByLabel('Score adjustment').fill('-3'); await boss.getByLabel('Reason').fill('Late to the draft'); await shot(boss, '13-commish-team'); await btn(boss, 'Save team').click(); await boss.getByText('Team saved').waitFor();
+    await amy.goto(base + 'standings'); await amy.waitForTimeout(400); assert.equal(await pts(amy, 'Team 1'), expect * 2 - stats.events[108].reduce((a, e) => a + e[2], 0), 'amy sees new scoring');
+
+    step = 'other pages'; for (const [t, text] of [['players', 'Players'], ['projected', 'Projected finish'], ['history', 'History'], ['rules', 'Rules'], ['more', 'More']]) { await amy.goto(base + t); await amy.getByRole('heading', { name: text, exact: true }).waitFor(); await shot(amy, `14-${t}`); }
+    assert.equal(await amy.getByText('Commissioner', { exact: true }).count(), 0, 'no commissioner link for members');
+    await amy.goto(base + 'commish'); await amy.getByText('Commissioner only').waitFor();
+    await amy.goto(base + 'players'); await amy.getByRole('button', { name: /Ace Hammer/ }).click(); await amy.getByText('Every HR and HBP').waitFor(); await shot(amy, '15-player'); await btn(amy, 'Close').click();
+
+    step = 'second league, same account'; await boss.goto('http://127.0.0.1:4173/#/'); await btn(boss, 'Start a league').click(); await boss.getByLabel('League name').fill('Work League'); await btn(boss, 'Create league').click(); await btn(boss, 'Take Team 1').click(); await boss.getByText('Draft day is next').waitFor();
+    await boss.goto('http://127.0.0.1:4173/#/'); await boss.getByText('Test Dingers').waitFor(); await boss.getByText('Work League').waitFor(); await shot(boss, '16-home');
+
+    step = 'twenty teams'; await btn(boss, 'Start a league').click(); await boss.getByLabel('League name').fill('Big League'); for (let i = 0; i < 12; i++) await btn(boss, 'More teams').click(); await btn(boss, 'Create league').click(); await btn(boss, 'Take Team 20').click(); await boss.getByText('Draft day is next').waitFor();
+    step = 'delete league'; await boss.goto(boss.url().replace('standings', 'commish')); await btn(boss, 'League').click(); await btn(boss, 'Delete this league').click(); await btn(boss, 'Delete league').click(); await boss.getByText('Your leagues').waitFor(); await boss.getByText('Big League').waitFor({ state: 'detached' });
+
+    step = 'remove, rejoin block, hand over'; await boss.goto(base + 'commish'); await btn(boss, 'League').click(); await boss.getByLabel('New commissioner').selectOption({ label: 'Amy' }); await btn(boss, 'Hand over').click(); await btn(boss, 'Hand it over').click(); await boss.getByText('Commissioner only').waitFor();
+    await amy.goto(base + 'people'); await btn(amy, 'Remove').click(); await amy.locator('dialog').getByRole('button', { name: 'Remove' }).click(); await boss.getByText('You can’t open this league').waitFor(); await shot(boss, '17-removed');
+
+    step = 'account deletion'; await amy.goto('http://127.0.0.1:4173/#/account'); await btn(amy, 'Delete my account').click(); await amy.getByLabel('Enter your password to confirm').fill('secret12'); await btn(amy, 'Delete account').click(); await amy.getByText('You run "Test Dingers"', { exact: false }).waitFor();
+    await boss.goto('http://127.0.0.1:4173/#/account'); await btn(boss, 'Sign out').click(); await boss.getByLabel('Email').fill('casey@example.com'); await boss.getByLabel('Password').fill('secret12'); await boss.locator('form .btn.gold').click(); await boss.getByText('Work League').waitFor();
+    console.log('E2E PASSED');
+  } catch (e) {
+    console.log(`E2E FAILED at "${step}": ${e.message.slice(0, 900)}`); process.exitCode = 1;
+    if (SHOTS) for (const [i, p] of pages.entries()) await p.screenshot({ path: `${SHOTS}/fail-${i}.png` });
+  } finally {
+    if (errs.length) console.log('Browser errors:\n' + [...new Set(errs)].join('\n'));
+    await browser.close(); process.kill(-srv.pid);
+  }
+})();

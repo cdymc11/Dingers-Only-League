@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function lp(l) { return /databases/$(db)/documents/leagues/$(l); }
+    function league(l) { return get(lp(l)).data; }
+    // getAfter covers the one save that creates the league and its teams together.
+    function isCommish(l) { return signedIn() && (exists(lp(l)) ? get(lp(l)) : getAfter(lp(l))).data.ownerUid == me(); }
+    function isMember(l) { return signedIn() && exists(/databases/$(db)/documents/leagues/$(l)/members/$(me())); }
+    function team(l, t) { return get(/databases/$(db)/documents/leagues/$(l)/teams/$(t)).data; }
+    function teamAfter(l, t) { return getAfter(/databases/$(db)/documents/leagues/$(l)/teams/$(t)).data; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function shortText(s, n) { return s is string && s.size() > 0 && s.size() <= n; }
+
+    // A person's own list of leagues. Nobody else can see it.
+    match /users/{uid}/leagues/{l} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Anyone signed in can look up ONE invite code, but nobody can list them.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && getAfter(lp(request.resource.data.leagueId)).data.ownerUid == me()
+        && getAfter(lp(request.resource.data.leagueId)).data.inviteCode == code;
+      allow update: if isCommish(resource.data.leagueId) && request.resource.data.leagueId == resource.data.leagueId;
+      allow delete: if isCommish(resource.data.leagueId);
+    }
+
+    match /leagues/{l} {
+      allow get: if isMember(l);
+      allow create: if signedIn() && request.resource.data.ownerUid == me()
+        && shortText(request.resource.data.name, 40);
+      allow update: if signedIn() && resource.data.ownerUid == me()
+        && shortText(request.resource.data.name, 40)
+        && (request.resource.data.ownerUid == me()
+            || exists(/databases/$(db)/documents/leagues/$(l)/members/$(request.resource.data.ownerUid)));
+      allow delete: if signedIn() && resource.data.ownerUid == me();
+
+      match /members/{uid} {
+        allow read: if isMember(l);
+        // Join with a valid invite code, or as the person creating the league.
+        allow create: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['name', 'teamId', 'code', 'joinedAt'])
+          && shortText(request.resource.data.name, 30)
+          && request.resource.data.teamId == null
+          && (getAfter(lp(l)).data.ownerUid == me()
+              || get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.leagueId == l);
+        allow update: if isCommish(l) || (signedIn() && me() == uid && (
+          (changed().hasOnly(['name']) && shortText(request.resource.data.name, 30))
+          || (changed().hasOnly(['teamId']) && resource.data.teamId == null
+              && teamAfter(l, request.resource.data.teamId).ownerUid == me())
+        ));
+        allow delete: if isCommish(l) || (signedIn() && me() == uid
+          && (resource.data.teamId == null || teamAfter(l, resource.data.teamId).ownerUid != me()));
+      }
+
+      match /teams/{t} {
+        allow read: if isMember(l);
+        allow create, delete: if isCommish(l);
+        allow update: if isCommish(l) || (isMember(l) && (
+          // edit my own team's look
+          (resource.data.ownerUid == me() && changed().hasOnly(['name', 'emblem', 'color'])
+            && shortText(request.resource.data.name, 30)
+            && shortText(request.resource.data.emblem, 16)
+            && request.resource.data.color.matches('#[0-9a-f]{6}'))
+          // claim an open team (my member record must point at it in the same save)
+          || (resource.data.ownerUid == null && request.resource.data.ownerUid == me()
+            && changed().hasOnly(['ownerUid', 'ownerName'])
+            && shortText(request.resource.data.ownerName, 30)
+            && getAfter(/databases/$(db)/documents/leagues/$(l)/members/$(me())).data.teamId == t)
+          // give up my team when leaving the league
+          || (resource.data.ownerUid == me() && request.resource.data.ownerUid == null
+            && changed().hasOnly(['ownerUid', 'ownerName'])
+            && !existsAfter(/databases/$(db)/documents/leagues/$(l)/members/$(me())))
+        ));
+      }
+
+      // One document per rostered player. An active player's id is "p<mlbId>",
+      // so the same player can never be on two teams at once.
+      match /players/{p} {
+        allow read: if isMember(l);
+        allow write: if isCommish(l);
+        allow create: if isMember(l) && validPick(l, p);
+      }
+
+      match /draft/{doc} {
+        allow read: if isMember(l);
+        allow write: if isCommish(l);
+        allow update: if isMember(l) && doc == 'state' && validAdvance(l);
+      }
+
+      match /moves/{m} {
+        allow read: if isMember(l);
+        allow write: if isCommish(l);
+      }
+
+      function draftNow(l) { return get(/databases/$(db)/documents/leagues/$(l)/draft/state).data; }
+      function validPick(l, p) {
+        let d = draftNow(l);
+        let after = getAfter(/databases/$(db)/documents/leagues/$(l)/draft/state).data;
+        let r = request.resource.data;
+        return d.status == 'active'
+          && r.keys().hasOnly(['playerId', 'name', 'teamId', 'type', 'pickNo', 'addedOn', 'droppedOn'])
+          && p == 'p' + string(r.playerId)
+          && shortText(r.name, 60)
+          && r.type in ['hr', 'hbp']
+          && r.addedOn == null && r.droppedOn == null
+          && r.pickNo == d.current
+          && r.teamId == d.order[d.current]
+          && team(l, r.teamId).ownerUid == me()
+          && after.current == d.current + 1
+          && after.lastPick == p;
+      }
+      function validAdvance(l) {
+        let was = resource.data;
+        let now = request.resource.data;
+        let pick = getAfter(/databases/$(db)/documents/leagues/$(l)/players/$(now.lastPick)).data;
+        let key = pick.teamId + '_' + pick.type;
+        return was.status == 'active'
+          && changed().hasOnly(['current', 'counts', 'lastPick', 'status'])
+          && now.current == was.current + 1
+          && !exists(/databases/$(db)/documents/leagues/$(l)/players/$(now.lastPick))
+          && pick.pickNo == was.current
+          && now.counts.diff(was.counts).affectedKeys().hasOnly([key])
+          && now.counts[key] == was.counts.get(key, 0) + 1
+          && now.counts[key] <= league(l).settings[pick.type + 'Slots']
+          && now.status == (now.current == was.order.size() ? 'done' : 'active');
+      }
+    }
+  }
+}

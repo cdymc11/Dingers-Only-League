@@ -1,0 +1,271 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth, connectAuthEmulator, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, sendPasswordResetEmail, updateProfile, deleteUser, reauthenticateWithCredential, EmailAuthProvider,
+} from 'firebase/auth';
+import {
+  getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+  onSnapshot, writeBatch, runTransaction,
+} from 'firebase/firestore';
+import { firebaseConfig } from './config.js';
+import { DEFAULT_SETTINGS, DEFAULT_RULES, buildOrder } from './lib/scoring.js';
+
+const EMU = !!import.meta.env.VITE_EMULATORS;
+const app = initializeApp(EMU ? { ...firebaseConfig, projectId: 'demo-dingers' } : firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+if (EMU) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+
+const L = (id, ...rest) => doc(db, 'leagues', id, ...rest);
+const Lc = (id, name) => collection(db, 'leagues', id, name);
+const mine = (id) => doc(db, 'users', auth.currentUser.uid, 'leagues', id);
+const uid = () => auth.currentUser.uid;
+const myName = () => auth.currentUser.displayName || 'Player';
+const rid = () => doc(collection(db, 'x')).id;
+
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => ALPHA[n % ALPHA.length]).join('');
+export const cleanCode = (s) => {
+  const m = /join\/([a-z0-9]+)/i.exec(s);
+  return (m ? m[1] : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+};
+
+// ---- Accounts -------------------------------------------------------------
+export const watchUser = (fn) => onAuthStateChanged(auth, fn);
+export const signIn = (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw);
+export async function signUp(name, email, pw) {
+  const { user } = await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  await updateProfile(user, { displayName: name.trim() });
+  return user;
+}
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
+export const logOut = () => signOut(auth);
+
+export async function renameMe(name, leagueIds) {
+  await updateProfile(auth.currentUser, { displayName: name });
+  for (const id of leagueIds) {
+    const m = await getDoc(L(id, 'members', uid())).catch(() => null);
+    if (!m?.exists()) continue;
+    await updateDoc(m.ref, { name });
+  }
+}
+
+export async function deleteAccount(password, leagueIds) {
+  const user = auth.currentUser;
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  const joined = [];
+  for (const id of leagueIds) {
+    const s = await getDoc(L(id)).catch(() => null);
+    if (!s?.exists()) continue;
+    if (s.data().ownerUid === user.uid) throw new Error(`You run "${s.data().name}". Hand it to someone else or delete it first.`);
+    joined.push(id);
+  }
+  for (const id of joined) await leaveLeague(id);
+  for (const id of leagueIds) await deleteDoc(mine(id));
+  await deleteUser(user);
+}
+
+export function friendly(e) {
+  const map = {
+    'auth/email-already-in-use': 'That email already has an account. Sign in instead.',
+    'auth/invalid-credential': 'That email and password don’t match.',
+    'auth/wrong-password': 'That password isn’t right.',
+    'auth/user-not-found': 'No account uses that email.',
+    'auth/invalid-email': 'That email address doesn’t look right.',
+    'auth/weak-password': 'Use at least 6 characters for the password.',
+    'auth/too-many-requests': 'Too many tries. Wait a few minutes, then try again.',
+    'auth/network-request-failed': 'No connection. Check your signal and try again.',
+    'permission-denied': 'That change wasn’t allowed. Someone may have changed it first, so check and try again.',
+    unavailable: 'No connection. Check your signal and try again.',
+  };
+  return map[e?.code] || (e?.code ? `Something went wrong (${e.code}). Try again.` : e?.message) || 'Something went wrong. Try again.';
+}
+
+// ---- Leagues --------------------------------------------------------------
+export const watchMyLeagues = (u, fn, bad) => onSnapshot(collection(db, 'users', u, 'leagues'),
+  (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.joinedAt - a.joinedAt)), bad);
+
+const EMBLEMS = ['💣', '🔥', '🦅', '🐻', '⚡', '🦈', '🚀', '👑', '🐂', '🌵', '🍺', '🎯', '🦍', '🧨', '🐍', '🏔️', '🦬', '🌮', '🤠', '🛸'];
+const COLORS = ['#c8452f', '#2f6fc8', '#2f8f5b', '#8a55c4', '#c77a1e', '#1f8f9c', '#b83f78', '#6b7a3a', '#4b5fa8', '#94603c'];
+export { EMBLEMS, COLORS };
+const freshTeam = (i) => ({ name: `Team ${i + 1}`, ownerUid: null, ownerName: '', emblem: EMBLEMS[i % EMBLEMS.length], color: COLORS[i % COLORS.length], adjustment: 0, adjustNote: '', sort: i });
+
+export async function createLeague({ name, teamCount, season }) {
+  const id = rid(), code = newCode(), now = Date.now();
+  const b = writeBatch(db);
+  b.set(L(id), { name, season, ownerUid: uid(), inviteCode: code, settings: DEFAULT_SETTINGS, rulesText: DEFAULT_RULES, createdAt: now });
+  b.set(doc(db, 'invites', code), { leagueId: id, name });
+  b.set(L(id, 'members', uid()), { name: myName(), teamId: null, code, joinedAt: now });
+  b.set(L(id, 'draft', 'state'), { status: 'setup', format: 'snake', order: [], current: 0, counts: {}, lastPick: null });
+  for (let i = 0; i < teamCount; i++) b.set(L(id, 'teams', rid()), freshTeam(i));
+  b.set(mine(id), { name, joinedAt: now });
+  await b.commit();
+  return id;
+}
+
+export async function lookUpInvite(code) {
+  const s = await getDoc(doc(db, 'invites', code || '-'));
+  return s.exists() ? s.data() : null;
+}
+
+export async function joinLeague(code) {
+  const inv = await lookUpInvite(code);
+  if (!inv) throw new Error('That invite code isn’t active. Ask your commissioner for a new link.');
+  const id = inv.leagueId, now = Date.now();
+  // Already in? (The league is only readable by members.)
+  const already = await getDoc(L(id)).then((s) => s.exists(), () => false);
+  const b = writeBatch(db);
+  if (!already) b.set(L(id, 'members', uid()), { name: myName(), teamId: null, code, joinedAt: now });
+  b.set(mine(id), { name: inv.name, joinedAt: now }, { merge: true });
+  await b.commit();
+  return id;
+}
+
+export const syncName = (id, name) => updateDoc(mine(id), { name });
+export const forgetLeague = (id) => deleteDoc(mine(id));
+
+export function watchLeague(id, on, bad) {
+  const list = (key) => onSnapshot(Lc(id, key), (s) => on(key, s.docs.map((d) => ({ id: d.id, ...d.data() }))), bad);
+  const stops = [
+    onSnapshot(L(id), (s) => (s.exists() ? on('league', { id, ...s.data() }) : bad({ code: 'gone' })), bad),
+    onSnapshot(L(id, 'draft', 'state'), (s) => on('draft', s.data() || null), bad),
+    ...['members', 'teams', 'players', 'moves'].map(list),
+  ];
+  return () => stops.forEach((f) => f());
+}
+
+export async function claimTeam(id, teamId) {
+  const b = writeBatch(db);
+  b.update(L(id, 'teams', teamId), { ownerUid: uid(), ownerName: myName() });
+  b.update(L(id, 'members', uid()), { teamId });
+  await b.commit();
+}
+
+export async function leaveLeague(id, who = uid()) {
+  const m = await getDoc(L(id, 'members', who));
+  const b = writeBatch(db);
+  if (m.data()?.teamId) b.update(L(id, 'teams', m.data().teamId), { ownerUid: null, ownerName: '' });
+  b.delete(m.ref);
+  if (who === uid()) b.delete(mine(id));
+  await b.commit();
+}
+
+export const saveTeam = (id, teamId, patch) => updateDoc(L(id, 'teams', teamId), patch);
+
+// ---- Commissioner ---------------------------------------------------------
+export async function saveLeague(league, patch) {
+  const b = writeBatch(db);
+  b.update(L(league.id), patch);
+  if (patch.name) b.set(doc(db, 'invites', league.inviteCode), { leagueId: league.id, name: patch.name });
+  await b.commit();
+}
+export async function resetInvite(league) {
+  const code = newCode(), b = writeBatch(db);
+  b.update(L(league.id), { inviteCode: code });
+  b.set(doc(db, 'invites', code), { leagueId: league.id, name: league.name });
+  b.delete(doc(db, 'invites', league.inviteCode));
+  await b.commit();
+}
+export async function assignTeam(id, teams, team, member) {
+  const b = writeBatch(db);
+  if (team.ownerUid) b.update(L(id, 'members', team.ownerUid), { teamId: null });
+  if (member) {
+    const had = teams.find((t) => t.ownerUid === member.id);
+    if (had) b.update(L(id, 'teams', had.id), { ownerUid: null, ownerName: '' });
+    b.update(L(id, 'members', member.id), { teamId: team.id });
+  }
+  b.update(L(id, 'teams', team.id), { ownerUid: member?.id || null, ownerName: member?.name || '' });
+  await b.commit();
+}
+export const addTeam = (id, teams) => setDoc(L(id, 'teams', rid()), { ...freshTeam(teams.length), sort: Math.max(-1, ...teams.map((t) => t.sort || 0)) + 1 });
+export async function removeTeam(id, team, players, moves) {
+  const b = writeBatch(db);
+  players.filter((p) => p.teamId === team.id).forEach((p) => b.delete(L(id, 'players', p.id)));
+  moves.filter((m) => m.teamId === team.id).forEach((m) => b.delete(L(id, 'moves', m.id)));
+  if (team.ownerUid) b.update(L(id, 'members', team.ownerUid), { teamId: null });
+  b.delete(L(id, 'teams', team.id));
+  await b.commit();
+}
+export async function deleteLeague(league) {
+  const refs = [];
+  for (const c of ['players', 'moves', 'draft', 'teams', 'members']) (await getDocs(Lc(league.id, c))).forEach((d) => refs.push(d.ref));
+  const me = L(league.id, 'members', uid()).path;
+  const rest = refs.filter((r) => r.path !== me);
+  while (rest.length) { const b = writeBatch(db); rest.splice(0, 200).forEach((r) => b.delete(r)); await b.commit(); }
+  const b = writeBatch(db);
+  b.delete(doc(db, 'invites', league.inviteCode));
+  b.delete(L(league.id, 'members', uid()));
+  b.delete(L(league.id));
+  b.delete(mine(league.id));
+  await b.commit();
+}
+
+const spotDoc = (player, teamId, type, x = {}) => ({ playerId: player.id, name: player.name, teamId, type, pickNo: null, addedOn: null, droppedOn: null, ...x });
+
+async function mustBeFree(tx, id, player, ignore) {
+  const s = await tx.get(L(id, 'players', 'p' + player.id));
+  if (s.exists() && s.id !== ignore) throw new Error(`${player.name} is already on a team.`);
+}
+export const rosterAdd = (id, player, teamId, type) => runTransaction(db, async (tx) => {
+  await mustBeFree(tx, id, player);
+  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type));
+});
+export const rosterRemove = (id, spotId) => deleteDoc(L(id, 'players', spotId));
+
+export const makeMove = (id, { team, out, player, date }) => runTransaction(db, async (tx) => {
+  await mustBeFree(tx, id, player);
+  const m = rid();
+  const old = await tx.get(L(id, 'players', out.id));
+  if (!old.exists()) throw new Error(`${out.name} is no longer on this team.`);
+  tx.delete(old.ref);
+  tx.set(L(id, 'players', `x${out.playerId}_${m}`), { ...old.data(), droppedOn: date });
+  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, team.id, out.type, { addedOn: date }));
+  tx.set(L(id, 'moves', m), { teamId: team.id, date, type: out.type, out: { id: out.playerId, name: out.name }, in: { id: player.id, name: player.name }, createdAt: Date.now() });
+});
+export const undoMove = (id, m) => runTransaction(db, async (tx) => {
+  const added = await tx.get(L(id, 'players', 'p' + m.in.id));
+  const gone = await tx.get(L(id, 'players', `x${m.out.id}_${m.id}`));
+  await mustBeFree(tx, id, m.out);
+  if (!gone.exists() || !added.exists() || added.data().teamId !== m.teamId) throw new Error('This team has moved again since. Undo the newer move first.');
+  tx.delete(added.ref); tx.delete(gone.ref);
+  tx.set(L(id, 'players', 'p' + m.out.id), { ...gone.data(), droppedOn: null });
+  tx.delete(L(id, 'moves', m.id));
+});
+
+// ---- Draft ----------------------------------------------------------------
+const draftRef = (id) => L(id, 'draft', 'state');
+export const startDraft = (league, teamIds, format) => updateDoc(draftRef(league.id), {
+  status: 'active', format, current: 0, counts: {}, lastPick: null,
+  order: buildOrder(teamIds, Number(league.settings.hrSlots) + Number(league.settings.hbpSlots), format),
+});
+export const setDraft = (id, patch) => updateDoc(draftRef(id), patch);
+
+export const makePick = (league, player, type, expected) => runTransaction(db, async (tx) => {
+  const d = (await tx.get(draftRef(league.id))).data();
+  if (d.status !== 'active') throw new Error('The draft isn’t running right now.');
+  if (d.current !== expected) throw new Error('That pick was just made. Check who’s up now.');
+  await mustBeFree(tx, league.id, player);
+  const teamId = d.order[d.current], key = `${teamId}_${type}`, n = (d.counts[key] || 0) + 1;
+  if (n > league.settings[type + 'Slots']) throw new Error(`That team’s ${type.toUpperCase()} spots are full.`);
+  const pid = 'p' + player.id;
+  tx.set(L(league.id, 'players', pid), spotDoc(player, teamId, type, { pickNo: d.current }));
+  tx.update(draftRef(league.id), { current: d.current + 1, lastPick: pid, counts: { ...d.counts, [key]: n }, status: d.current + 1 === d.order.length ? 'done' : 'active' });
+});
+
+export const undoPick = (id, players) => runTransaction(db, async (tx) => {
+  const d = (await tx.get(draftRef(id))).data();
+  const last = players.find((p) => p.pickNo === d.current - 1);
+  if (!last) throw new Error('There’s no pick to undo.');
+  const key = `${last.teamId}_${last.type}`;
+  tx.delete(L(id, 'players', last.id));
+  tx.update(draftRef(id), { current: d.current - 1, status: 'active', counts: { ...d.counts, [key]: d.counts[key] - 1 }, lastPick: players.find((p) => p.pickNo === d.current - 2)?.id || null });
+});
+
+export async function resetDraft(id, players, moves) {
+  const refs = [...players.map((p) => L(id, 'players', p.id)), ...moves.map((m) => L(id, 'moves', m.id))];
+  while (refs.length) { const b = writeBatch(db); refs.splice(0, 200).forEach((r) => b.delete(r)); await b.commit(); }
+  await updateDoc(draftRef(id), { status: 'setup', order: [], current: 0, counts: {}, lastPick: null });
+}

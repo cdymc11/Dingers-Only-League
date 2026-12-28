@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.firebase/
+stats-out/
+firebase-debug.log
+firestore-debug.log
