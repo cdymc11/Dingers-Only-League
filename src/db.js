@@ -268,8 +268,18 @@ export const undoMove = (id, m) => runTransaction(db, async (tx) => {
 const draftRef = (id) => L(id, 'draft', 'state');
 // Says nothing until the server has answered. On a bad connection Firestore first reports "no such
 // queue", and believing that would let the next tap overwrite a real one.
-export const watchQueue = (id, teamId, fn) => onSnapshot(L(id, 'queues', teamId), { includeMetadataChanges: true },
-  (s) => { if (s.exists() || !s.metadata.fromCache) fn(s.data()?.items || []); }, (e) => console.warn('Queue:', e.code));
+// Right after someone takes a team, the page knows before the server does and gets refused, which
+// ends the listener for good. So start it again until it works.
+export function watchQueue(id, teamId, fn) {
+  let stop, timer, wait = 500;
+  const start = () => {
+    stop = onSnapshot(L(id, 'queues', teamId), { includeMetadataChanges: true },
+      (s) => { wait = 500; if (s.exists() || !s.metadata.fromCache) fn(s.data()?.items || []); },
+      (e) => { console.warn('Queue will retry:', e.code); timer = setTimeout(start, wait); wait = Math.min(wait * 2, 15000); });
+  };
+  start();
+  return () => { clearTimeout(timer); stop(); };
+}
 // Read inside a transaction on purpose. A plain read rides on the page's long-open connection,
 // and the rules then judge "is time up?" by when that connection started.
 export const getQueue = (id, teamId) => runTransaction(db, async (tx) => (await tx.get(L(id, 'queues', teamId))).data()?.items || []);
