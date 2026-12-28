@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, shortDate, useSave } from '../ui.jsx';
-import { losingPlaces, ordinal } from '../lib/scoring.js';
+import { losingPlaces, ordinal, rosterOrder } from '../lib/scoring.js';
 import { MoveLog } from './more.jsx';
 
 export function Commish({ ctx }) {
@@ -58,7 +58,7 @@ function EditTeam({ ctx, team, locked, onClose }) {
   const [add, setAdd] = useState(null);
   const [ask, setAsk] = useState(null);
   const [busy, run] = useSave();
-  const mine = ctx.spots.filter((s) => s.teamId === team.id);
+  const mine = rosterOrder(ctx.spots.filter((s) => s.teamId === team.id), ctx.moves).sort((a, b) => (a.type === b.type ? 0 : a.type === 'hr' ? -1 : 1));
   if (add) return <Sheet title={`Add ${add === 'hr' ? 'an HR' : 'an HBP'} player`} onClose={() => setAdd(null)}><p class="muted">Counts from the start of the season. To swap a player partway through, use Moves.</p><PlayerPicker stats={ctx.stats} taken={ctx.taken} type={add} onPick={(p) => run(() => db.rosterAdd(ctx.id, p, team.id, add), `${p.name} added`).then((ok) => ok && setAdd(null))} /></Sheet>;
   if (ask) return <Confirm {...ask} danger onClose={() => setAsk(null)} />;
   return <Sheet title={team.name} onClose={onClose}>

@@ -64,6 +64,15 @@ export function rank(rows, key = 'points') {
   });
 }
 
+// Roster order: drafted players by pick, then everyone added since, oldest first. A dropped
+// player keeps his place, so the newest player is always last in his section.
+export function rosterOrder(spots, moves) {
+  const joined = (s) => s.at || moves.filter((m) => m.in.id === s.playerId && m.teamId === s.teamId && m.date === s.addedOn)
+    .reduce((t, m) => Math.max(t, m.createdAt), 0);
+  const keyed = spots.map((s) => ({ s, pick: s.pickNo ?? Infinity, at: joined(s) }));
+  return keyed.sort((a, b) => (a.pick === b.pick ? a.at - b.at || a.s.name.localeCompare(b.s.name) : a.pick - b.pick)).map((x) => x.s);
+}
+
 export const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 // Which places lose, as numbers. Last place is separate (loseLast) so it still means

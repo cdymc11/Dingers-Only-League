@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
-import { addDays, countBetween, spotPoints, standings, rank } from '../lib/scoring.js';
+import { addDays, countBetween, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
 import { Badge, Btn, Empty, Field, Loading, Seg, Sheet, Tiles, plural, shortDate, useSave } from '../ui.jsx';
 
 const go = (p) => { location.hash = p; };
@@ -74,7 +74,7 @@ export function TeamPage({ ctx, arg }) {
   const team = ctx.teamOf[arg] || myTeam;
   if (!team) return <Empty title="You don’t have a team">Open the standings to see everyone else’s.</Empty>;
   const row = standings(teams, spots, stats, settings).find((r) => r.team.id === team.id);
-  const mine = spots.filter((s) => s.teamId === team.id).map((s) => ({ ...s, pts: spotPoints(s, stats, settings) })).sort((a, b) => !!a.droppedOn - !!b.droppedOn || b.pts - a.pts);
+  const mine = rosterOrder(spots.filter((s) => s.teamId === team.id), moves).map((s) => ({ ...s, pts: spotPoints(s, stats, settings) }));
   const group = (type, label) => { const l = mine.filter((s) => s.type === type); const openSlots = settings[type + 'Slots'] - l.filter((s) => !s.droppedOn).length;
     return (l.length > 0 || openSlots > 0) && <><h3 class="sub">{label}</h3><ul class="card flush list">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><span class="who"><b>{s.name}</b><small>{[stats?.players[s.playerId]?.[1], s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(' · ')}</small></span><Tiles small n={s.pts} /></button></li>)}
       {openSlots > 0 && <li class="prow open">{plural(openSlots, 'open spot')}</li>}</ul></>; };

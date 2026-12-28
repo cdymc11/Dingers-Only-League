@@ -240,7 +240,7 @@ async function mustBeFree(tx, id, player, ignore) {
 }
 export const rosterAdd = (id, player, teamId, type) => runTransaction(db, async (tx) => {
   await mustBeFree(tx, id, player);
-  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type));
+  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type, { at: Date.now() }));
 });
 export const rosterRemove = (id, spotId) => deleteDoc(L(id, 'players', spotId));
 

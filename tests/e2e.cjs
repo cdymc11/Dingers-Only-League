@@ -96,6 +96,7 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     const moved = expect - 2 - hr(0, (e) => e[0] >= iso(-3)) + hr(7, (e) => e[0] >= iso(-3));
     await boss.waitForTimeout(300); assert.equal(await pts(boss, 'Team 1'), moved, 'dropped frozen, added from zero');
     await boss.goto(base + 'team'); await boss.getByText(/dropped/).first().waitFor(); await shot(boss, '12-team');
+    { const hrs = await boss.locator('ul.list').first().locator('.prow b').allInnerTexts(); assert.equal(hrs[0], 'Ace Hammer', 'first pick stays first'); assert.equal(hrs.at(-1), 'Hank Yardley', 'new player is last: ' + hrs); }
     await boss.goto(base + 'commish'); await btn(boss, 'Moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet.').waitFor();
     await boss.goto(base + 'standings'); assert.equal(await pts(boss, 'Team 1'), expect, 'undo restores');
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
+import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
 import { applyDay, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
@@ -100,4 +100,17 @@ test('any place can lose, including first; last follows the league size; ties sh
   assert.equal(run([9, 7, 5], { losePlaces: [3, 6], loseLast: false }), 'w--');
   assert.equal(losingText({ losePlaces: [3, 2], loseLast: true }, 8), '2nd, 3rd and last'); assert.equal(losingText({ losePlaces: [], loseLast: false }, 8), 'None');
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th']);
+});
+test('roster order: draft order, then additions oldest first, dropped players keep their place', () => {
+  const s = (name, playerId, pickNo, x = {}) => ({ name, playerId, teamId: 't', pickNo, addedOn: null, droppedOn: null, ...x });
+  const mv = (id, date, createdAt) => ({ teamId: 't', date, createdAt, in: { id } });
+  const order = (spots, moves = []) => rosterOrder(spots, moves).map((x) => x.name).join('');
+  assert.equal(order([s('C', 3, 17), s('A', 1, 0), s('B', 2, 9)]), 'ABC', 'pick 0 is first');
+  assert.equal(order([s('N', 9, null, { addedOn: '2026-07-31' }), s('B', 2, 9), s('A', 1, 0, { droppedOn: '2026-07-31' })], [mv(9, '2026-07-31', 5)]), 'ABN');
+  // Two swaps on one day, then the first new player is swapped out again.
+  assert.equal(order([s('Y', 8, null, { addedOn: '2026-07-31' }), s('X', 9, null, { addedOn: '2026-07-31', droppedOn: '2026-08-02' }), s('A', 1, 4), s('Z', 7, null, { addedOn: '2026-08-02' })],
+    [mv(7, '2026-08-02', 30), mv(8, '2026-07-31', 20), mv(9, '2026-07-31', 10)]), 'AXYZ');
+  // Rosters typed in by the commissioner go in the order they were entered; older ones by name.
+  assert.equal(order([s('P', 5, null, { at: 200 }), s('Q', 6, null, { at: 100 }), s('A', 1, 3)]), 'AQP');
+  assert.equal(order([s('D', 5, null), s('C', 6, null)]), 'CD');
 });
