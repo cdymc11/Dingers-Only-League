@@ -30,12 +30,33 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
       // The test browser has no push network, so stand in for the phone's part.
       await c.addInitScript(() => { const sub = () => (localStorage.sub ? { endpoint: 'https://fcm.googleapis.com/test', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/test', keys: { p256dh: 'a', auth: 'b' } }), unsubscribe: async () => { delete localStorage.sub; return true; } } : null);
         PushManager.prototype.subscribe = async () => { localStorage.sub = 1; return sub(); }; PushManager.prototype.getSubscription = async () => sub(); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); Notification.requestPermission = async () => 'granted'; });
-      const p = await c.newPage(); pages.push(p); p.setDefaultTimeout(9000);
+      const p = await c.newPage(); pages.push(p);
+      await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, topMax: 59, bottom: 34, bottomMax: 34 } }); p.setDefaultTimeout(9000);
       p.on('pageerror', (e) => errs.push(`${who}: ${e.message}`));
       p.on('console', (m) => (m.type() === 'error' || m.text().includes('retry')) && errs.push(`${who} console: ${m.text().slice(0, 300)}`));
       return p;
     };
-    const shot = async (p, n) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${n} scrolls sideways by ${over}px`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }); };
+    // An iPhone's clock covers the top 59px and its home bar the bottom 34px. Every control must be
+    // reachable outside those, and nothing may cover it.
+    let checked = 0; const untappable = [];
+    const tappable = async (p, n) => {
+      await p.evaluate(() => Promise.all([...document.querySelectorAll('dialog[open]')].flatMap((d) => d.getAnimations()).map((x) => x.finished))); // let pop-ups finish sliding in
+      const r = await p.evaluate(() => {
+        const y = scrollY, dlg = [...document.querySelectorAll('dialog[open]')].at(-1), bad = [], boxes = dlg ? [[dlg, dlg.scrollTop]] : [];
+        const els = [...(dlg || document).querySelectorAll('button, a[href], input, select, textarea')].filter((e) => !e.disabled && e.getClientRects().length);
+        for (const e of els) {
+          e.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const b = e.getBoundingClientRect(), x = b.left + b.width / 2, m = b.top + b.height / 2, hit = document.elementFromPoint(x, m);
+          const name = (e.getAttribute('aria-label') || e.innerText || e.name || e.type).slice(0, 30);
+          if (b.top < 59 || b.bottom > innerHeight - 34 && b.height < 300) bad.push(`${name}: ${Math.round(b.top)} to ${Math.round(b.bottom)}`);
+          else if (!hit || !(e.contains(hit) || hit.contains(e))) bad.push(`${name}: covered by ${hit?.className || hit?.tagName}`);
+        }
+        for (const [b, t] of boxes) b.scrollTop = t; scrollTo({ top: y, behavior: 'instant' });
+        return { n: els.length, bad };
+      });
+      checked += r.n; untappable.push(...r.bad.map((b) => `${n} | ${b}`));
+    };
+    const shot = async (p, n) => { await tappable(p, n); const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${n} scrolls sideways by ${over}px`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }); };
     const btn = (p, name, exact = true) => p.getByRole('button', { name, exact });
     const signup = async (p, name) => { await p.getByLabel('Your name').fill(name); await p.getByLabel('Email').fill(`${name.toLowerCase()}@example.com`); await p.getByLabel('Password').fill('secret12'); await p.locator('form .btn.gold').click(); };
 
@@ -123,11 +144,11 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     step = 'delete league'; await boss.goto(boss.url().replace('standings', 'commish')); await btn(boss, 'League').click(); await btn(boss, 'Delete this league').click(); await btn(boss, 'Delete league').click(); await boss.getByText('Your leagues').waitFor(); await boss.getByText('Big League').waitFor({ state: 'detached' });
 
     step = 'remove, rejoin block, hand over'; await boss.goto(base + 'commish'); await btn(boss, 'League').click(); await boss.getByLabel('New commissioner').selectOption({ label: 'Amy' }); await btn(boss, 'Hand over').click(); await btn(boss, 'Hand it over').click(); await boss.getByText('Commissioner only').waitFor();
-    await amy.goto(base + 'people'); await btn(amy, 'Remove').click(); await amy.locator('dialog').getByRole('button', { name: 'Remove' }).click(); await boss.getByText('You can’t open this league').waitFor(); await shot(boss, '17-removed');
+    await amy.goto(base + 'people'); await btn(amy, 'Remove').click(); await amy.locator('dialog').getByRole('button', { name: 'Remove' }).click(); await boss.getByText('You can’t open this league').waitFor(); await shot(boss, '24-lost'); await shot(boss, '17-removed');
 
-    step = 'account deletion'; await amy.goto('http://127.0.0.1:4173/#/account'); await btn(amy, 'Delete my account').click(); await amy.getByLabel('Enter your password to confirm').fill('secret12'); await btn(amy, 'Delete account').click(); await amy.getByText('You run "Test Dingers"', { exact: false }).waitFor();
-    await boss.goto('http://127.0.0.1:4173/#/account'); await btn(boss, 'Sign out').click(); await boss.getByLabel('Email').fill('casey@example.com'); await boss.getByLabel('Password').fill('secret12'); await boss.locator('form .btn.gold').click(); await boss.getByText('Work League').waitFor();
-    console.log('E2E PASSED');
+    step = 'account deletion'; await amy.goto('http://127.0.0.1:4173/#/account'); await shot(amy, '21-account'); await btn(amy, 'Delete my account').click(); await shot(amy, '22-delete-account'); await amy.getByLabel('Enter your password to confirm').fill('secret12'); await btn(amy, 'Delete account').click(); await amy.getByText('You run "Test Dingers"', { exact: false }).waitFor();
+    await boss.goto('http://127.0.0.1:4173/#/account'); await btn(boss, 'Sign out').click(); await boss.getByLabel('Email').waitFor(); await shot(boss, '23-signed-out'); await boss.getByLabel('Email').fill('casey@example.com'); await boss.getByLabel('Password').fill('secret12'); await boss.locator('form .btn.gold').click(); await boss.getByText('Work League').waitFor();
+    console.log(untappable.join('\n')); console.log(checked, 'controls checked for tapping'); assert.deepEqual(untappable, []); console.log('E2E PASSED');
   } catch (e) {
     console.log(`E2E FAILED at "${step}": ${e.message.slice(0, 900)}`); process.exitCode = 1;
     if (SHOTS) for (const [i, p] of pages.entries()) await p.screenshot({ path: `${SHOTS}/fail-${i}.png` });

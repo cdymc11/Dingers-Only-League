@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { baseballToday } from '../lib/mlb.js';
-import { Btn, Field, Loading, Sheet, Tiles, toast, useSave } from '../ui.jsx';
+import { Back, Btn, Field, Loading, Sheet, Tiles, toast, useSave } from '../ui.jsx';
 
 const go = (p) => { location.hash = p; };
 const Logo = () => <div class="logo"><svg viewBox="0 0 320 90" aria-hidden="true"><path d="M8 84C70 20 150-6 246 30" fill="none" stroke="var(--gold)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11" /><circle cx="264" cy="38" r="15" fill="var(--chalk)" /><path d="M255 27c6 7 6 16 0 23M273 27c-6 7-6 16 0 23" fill="none" stroke="var(--red)" stroke-width="1.8" /></svg><h1>Dingers Only</h1></div>;
@@ -97,7 +97,7 @@ export function Account({ user, leagues, onRename }) {
   const [pw, setPw] = useState('');
   const [busy, run] = useSave();
   const ids = leagues.map((l) => l.id);
-  return <main class="page"><button type="button" class="link back" onClick={() => history.back()}>‹ Back</button><h1 class="title">Account</h1>
+  return <main class="page"><Back /><h1 class="title">Account</h1>
     <form class="card" onSubmit={(e) => { e.preventDefault(); run(async () => { await db.renameMe(name.trim(), ids); onRename(name.trim()); }, 'Name saved'); }}>
       <Field label="Your name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <p class="muted">Signed in as {user.email}. Your league can’t see your email.</p>

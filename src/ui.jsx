@@ -96,3 +96,6 @@ export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', draft
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}
   </div>;
 }
+
+// Falls back to the front page when there is nowhere to go back to, such as a fresh launch.
+export const Back = () => <button type="button" class="link back" onClick={() => (history.length > 1 ? history.back() : (location.hash = '/'))}>‹ Back</button>;

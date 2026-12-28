@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import * as push from '../push.js';
-import { Btn, Loading, Seg, useSave } from '../ui.jsx';
+import { Back, Btn, Loading, Seg, useSave } from '../ui.jsx';
 
 const HELP = {
   install: ['Add the app to your home screen first', 'iPhones only allow notifications from home screen apps. In Safari, tap Share, then Add to Home Screen. Open Dingers from the new icon and come back to this page.'],
@@ -17,7 +17,7 @@ export function Alerts() {
   const on = !!state?.mode;
   const change = async (m) => { const was = mode; setMode(m); if (on && !(await run(() => push.setMode(m), 'Saved'))) setMode(was); };
   if (!state) return <Loading text="Checking this phone" />;
-  return <main class="page"><button type="button" class="link back" onClick={() => history.back()}>‹ Back</button><h1 class="title">Notifications</h1>
+  return <main class="page"><Back /><h1 class="title">Notifications</h1>
     {HELP[state] ? <div class="card"><h2>{HELP[state][0]}</h2><p>{HELP[state][1]}</p></div> : <div class="card">
       <p>Get a buzz when a player homers, or when an HBP player gets plunked.</p>
       <div class="field"><span>Tell me about</span><Seg label="Tell me about" value={mode} onChange={change} options={[['mine', 'My players'], ['league', 'The whole league']]} /></div>
