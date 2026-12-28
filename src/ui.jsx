@@ -91,7 +91,7 @@ export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', draft
     <div class="cols"><span>{type.toUpperCase()}</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span style={{ minWidth: 40 }} />}{onPick && <span style={{ minWidth: 58 }} />}</div>
     <ul class="list">{list.map((p) => <li key={p.id} class="prow"><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
-      {onQueue && <button type="button" class="star" aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
+      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
       {onPick && <Btn kind="mini gold" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}
   </div>;

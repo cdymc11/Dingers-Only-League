@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { TIMES, chooseAuto, clockText, deadline, slotsLeft } from '../lib/draft.js';
-import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, Tiles, plural, toast, useSave } from '../ui.jsx';
+import { Badge, Btn, Confirm, Empty, Field, Loading, PlayerPicker, Seg, Sheet, Tiles, plural, toast, useSave } from '../ui.jsx';
 
 // When time runs out, whichever phone is around makes the pick: the owner's first, then
 // the commissioner's, then anyone's. The database lets only one through.
@@ -19,7 +19,7 @@ export function useAutoDraft(ctx) {
       const c = latest.current;
       if (dead || c.draft.current !== at || c.draft.status !== 'active') return;
       try {
-        const queue = mine ? c.queue : await db.getQueue(c.id, teamId);
+        const queue = mine && c.queueReady ? c.queue : await db.getQueue(c.id, teamId);
         const pick = chooseAuto({ stats: c.stats, taken: c.taken, queue, draft: c.draft, settings: c.settings, teamId });
         if (pick) await db.makePick(c.league, pick.player, pick.type, at, true);
       } catch (e) { console.warn('Auto-pick will retry:', e.code || e.message); if (!dead) timer = setTimeout(fire, 5000); }
@@ -53,6 +53,7 @@ function Queue({ ctx, onPick }) {
   const [busy, run] = useSave();
   const save = (l) => run(() => ctx.editQueue(ctx.myTeam.id, () => l));
   const swap = (i, j) => { const n = [...list]; [n[i], n[j]] = [n[j], n[i]]; save(n); };
+  if (!ctx.queueReady) return <Loading text="Getting your queue" />;
   if (!list.length) return <Empty title="Your queue is empty">Tap the star next to a player to line him up. Only you can see your queue until an auto-pick needs it.</Empty>;
   return <ol class="list card flush">{list.map((p, i) => <li key={p.id} class="prow"><span class="rk">{i + 1}</span><div class="who"><b>{p.name}</b><small>{[p.type.toUpperCase(), ctx.stats?.players[p.id]?.[1]].filter(Boolean).join(' · ')}</small></div>
     <Btn kind="mini" busy={busy} disabled={!i} aria-label={`Move ${p.name} up`} onClick={() => swap(i, i - 1)}>↑</Btn><Btn kind="mini" busy={busy} disabled={i === list.length - 1} aria-label={`Move ${p.name} down`} onClick={() => swap(i, i + 1)}>↓</Btn><Btn kind="mini" busy={busy} aria-label={`Remove ${p.name} from queue`} onClick={() => save(list.filter((x) => x.id !== p.id))}>✕</Btn>
@@ -67,7 +68,7 @@ function Prep({ ctx }) {
   const types = [['hr', 'HR'], ['hbp', 'HBP']].filter(([k]) => settings[k + 'Slots'] > 0);
   const t = types.some(([k]) => k === type) ? type : types[0]?.[0] || 'hr';
   return <><Seg label="View" value={view} onChange={setView} options={[['all', 'Players'], ['queue', `My queue (${ctx.queue.filter((x) => !ctx.taken.has(x.id)).length})`]]} />
-    {view === 'queue' ? <Queue ctx={ctx} /> : <>{types.length > 1 && <Seg label="Position" value={t} onChange={setType} options={types} />}<PlayerPicker drafting stats={ctx.stats} taken={ctx.taken} type={t} queue={ctx.queue} onQueue={toggleIn(ctx)} /></>}</>;
+    {view === 'queue' ? <Queue ctx={ctx} /> : <>{types.length > 1 && <Seg label="Position" value={t} onChange={setType} options={types} />}<PlayerPicker drafting stats={ctx.stats} taken={ctx.taken} type={t} queue={ctx.queueReady ? ctx.queue : null} onQueue={toggleIn(ctx)} /></>}</>;
 }
 
 export function Draft({ ctx }) {
@@ -133,7 +134,7 @@ function Room({ ctx }) {
     {!done && <Seg label="View" value={view} onChange={setView} options={[['pick', 'Available'], myTeam && ['queue', `Queue (${inQueue})`], ['board', 'Board']].filter(Boolean)} />}
     {!done && view === 'queue' && myTeam ? <Queue ctx={ctx} onPick={myTurn ? (p) => choose(p, p.type) : null} />
       : !done && view === 'pick' ? <><Seg label="Position" value={type} onChange={setWant} options={[['hr', canPick ? `HR (${left(upId, 'hr')} left)` : 'HR'], ['hbp', canPick ? `HBP (${left(upId, 'hbp')} left)` : 'HBP']].filter(([k]) => !canPick || left(upId, k) > 0)} />
-        <PlayerPicker key={myPicks} drafting stats={stats} taken={taken} type={type} action="Pick" onPick={canPick ? (p) => choose(p, type) : null} queue={ctx.queue} onQueue={myTeam ? toggleIn(ctx) : null} /></>
+        <PlayerPicker key={myPicks} drafting stats={stats} taken={taken} type={type} action="Pick" onPick={canPick ? (p) => choose(p, type) : null} queue={ctx.queueReady ? ctx.queue : null} onQueue={myTeam ? toggleIn(ctx) : null} /></>
       : <Board {...{ draft, n, picked, teamOf, stats }} />}
     {pick && <Sheet title={pick.p.name} onClose={() => setPick(null)}>
       <p>{[stats?.players[pick.p.id]?.[1], `${stats?.prior[pick.p.id]?.[pick.type === 'hr' ? 0 : 1] || 0} ${pick.type.toUpperCase()} last season`, stats?.proj?.[pick.p.id] && `projected ${stats.proj[pick.p.id][pick.type === 'hr' ? 0 : 1]}`].filter(Boolean).join(', ')}.</p>

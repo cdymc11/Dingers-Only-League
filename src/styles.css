@@ -63,7 +63,7 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 .list li + li { border-top: 1px solid var(--line); } .prow, .recent-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; width: 100%; } .prow .rk { margin-left: -6px; } .dropped { opacity: .72; } .dropped b { text-decoration: line-through; } .prow.open { color: var(--dim); }
 .sheet .prow, .sheet .list li { padding-inline: 0; } .num { font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; font-weight: 600; }
 .cols { display: flex; gap: 10px; padding: 10px 12px 4px; color: var(--dim); font-size: .8rem; } .cols span:first-child { flex: 1; } .cols span:not(:first-child) { min-width: 38px; text-align: right; }
-.prow .num { min-width: 38px; } .star { width: 40px; height: 40px; flex: none; font-size: 1.35rem; line-height: 1; color: var(--dim); } .star[aria-pressed=true] { color: var(--gold); } .who small.maybe { color: var(--gold); }
+.prow .num { min-width: 38px; } .star { width: 40px; height: 40px; flex: none; font-size: 1.35rem; line-height: 1; color: var(--dim); } .star:disabled { opacity: .35; } .star[aria-pressed=true] { color: var(--gold); } .who small.maybe { color: var(--gold); }
 .timer { margin-left: auto; } .clock .line1 { display: flex; align-items: center; gap: 10px; } .timer.hurry i { color: var(--red); } .banner { display: block; background: var(--gold); color: #1c1500; font-weight: 700; text-align: center; padding: 11px; border-radius: 10px; }
 .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; min-height: 54px; text-align: left; } .nav-row > span[aria-hidden] { color: var(--gold); font-size: 1.3rem; }
 .callout h2 { font-size: 1.8rem; }

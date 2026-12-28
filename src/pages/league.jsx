@@ -21,17 +21,17 @@ export function League({ id, tab, arg, user, leagues }) {
   const [lost, setLost] = useState(null);
   const [player, setPlayer] = useState(null);
   useEffect(() => db.watchLeague(id, (k, v) => setD((x) => ({ ...x, [k]: v })), (e) => setLost(e.code || 'error')), [id]);
-  const [queue, showQueue] = useState([]);
+  const [queue, showQueue] = useState(null); // null until loaded, which is not the same as empty
   // Quick taps build on each other instead of on whatever was last drawn.
-  const queueNow = useRef([]);
+  const queueNow = useRef(null);
   const setQueue = (q) => { queueNow.current = q; showQueue(q); };
-  const editQueue = (teamId, fn) => { const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
+  const editQueue = async (teamId, fn) => { if (!queueNow.current) throw new Error('Your queue is still loading. Try again in a moment.'); const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
   const { stats, games, error, live } = useStats(d.league?.season);
   const entry = leagues.find((l) => l.id === id);
   useEffect(() => { if (d.league && entry && entry.name !== d.league.name) db.syncName(id, d.league.name).catch(() => {}); }, [d.league?.name, entry?.name]);
   const ready = NEED.every((k) => d[k] !== undefined);
   const myTeamId = d.teams?.find((t) => t.ownerUid === user.uid)?.id;
-  useEffect(() => { setQueue([]); if (myTeamId) return db.watchQueue(id, myTeamId, setQueue); }, [id, myTeamId]);
+  useEffect(() => { setQueue(null); if (myTeamId) return db.watchQueue(id, myTeamId, setQueue); }, [id, myTeamId]);
 
   const ctx = useMemo(() => {
     if (!ready) return null;
@@ -42,7 +42,7 @@ export function League({ id, tab, arg, user, leagues }) {
     return { id, league: { ...d.league, settings }, settings, draft: d.draft, members: d.members, moves: d.moves, teams, spots,
       teamOf: Object.fromEntries(teams.map((t) => [t.id, t])), myTeam: teams.find((t) => t.ownerUid === user.uid),
       taken: new Set(spots.filter((s) => !s.droppedOn).map((s) => s.playerId)),
-      isCommish: d.league.ownerUid === user.uid, queue, editQueue, user, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
+      isCommish: d.league.ownerUid === user.uid, queue: queue || [], queueReady: !!queue, editQueue, user, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
   }, [d, stats, games, live, user, queue]);
   useAutoDraft(ctx);
 

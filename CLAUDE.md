@@ -28,3 +28,4 @@ See README.md for the layout and commands.
 - Notifications run free on GitHub (`notify.yml`, `notifier/`), because the owner chose not to use a paid Firebase plan. So there
   are no instant alerts such as "you're on the clock". Action logs are public: never print names, ids or endpoints there.
 - `public/sw.js` handles notifications only. Never add page caching to it: stale copies stranded users before.
+- "Not loaded yet" is not "empty". Never let someone edit saved data (like a queue) before the server's copy has arrived.
