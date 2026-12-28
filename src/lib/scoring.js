@@ -64,16 +64,32 @@ export function rank(rows, key = 'points') {
   });
 }
 
+export const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+// Which places lose, as numbers. Last place is separate (loseLast) so it still means
+// last if teams are added or removed. Leagues saved before this only had loseSecond.
+export const losingPlaces = (settings) => settings.losePlaces ?? (settings.loseSecond === false ? [] : [2]);
+export const losingText = (settings, teamCount) => {
+  const l = losingPlaces(settings).filter((n) => n < teamCount).sort((a, b) => a - b).map(ordinal);
+  if (settings.loseLast) l.push('last');
+  return l.length > 2 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l.join(' and ') || 'None';
+};
+
 export function standings(teams, spots, stats, settings, range) {
   const rows = rank(teams.map((team) => ({ team, ...teamTotal(team, spots, stats, settings, range) })));
   const lastRank = rows.length ? rows[rows.length - 1].rank : 0;
   const started = rows.some((r) => r.points !== 0);
+  // Teams that tie share every place they cover: a two-way tie for 2nd is both 2nd and 3rd.
+  const places = losingPlaces(settings).filter((n) => n < rows.length);
+  const loses = (r) => {
+    const end = r.rank + rows.filter((x) => x.rank === r.rank).length - 1;
+    return (settings.loseLast && r.rank === lastRank) || places.some((n) => (r.rank === 1 ? n === 1 : n >= r.rank && n <= end));
+  };
   return rows.map((r) => ({
     ...r,
     status: !started || lastRank === 1 ? null
-      : r.rank === 1 ? 'win'
-      : settings.loseLast && r.rank === lastRank ? 'lose'
-      : settings.loseSecond && r.rank === 2 ? 'lose' : null,
+      : loses(r) ? 'lose'
+      : r.rank === 1 ? 'win' : null,
   }));
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
+import { losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
 import { applyDay, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
@@ -87,4 +87,17 @@ test('projections: rookies use the minors, unknowns get average, pitchers none',
   assert.ok(p[1][0] > 25 && p[1].length === 2);
   assert.ok(p[2][0] > p[4][0] && p[4][0] > p[5][0] && p[2].length === 3);
   assert.equal(p[4][0], 12); assert.equal(p[3], undefined);
+});
+test('any place can lose, including first; last follows the league size; ties share places', () => {
+  const run = (pts, x) => standings(pts.map((p, i) => ({ id: String(i), name: 't' + i, adjustment: p })), [], stats, { ...S, ...x }).map((r) => (r.status || '-')[0]).join('');
+  assert.equal(run([9, 7, 5, 3, 1], {}), 'wl--l');
+  assert.equal(run([9, 7, 5, 3, 1], { loseSecond: false }), 'w---l');
+  assert.equal(run([9, 7, 5, 3, 1], { losePlaces: [3, 4], loseLast: false }), 'w-ll-');
+  assert.equal(run([9, 7, 5, 3, 1], { losePlaces: [1], loseLast: false }), 'l----');
+  assert.equal(run([9, 7, 5, 3, 1], { losePlaces: [], loseLast: false }), 'w----');
+  assert.equal(run([9, 7, 7, 3, 1], { losePlaces: [3], loseLast: false }), 'wll--');
+  assert.equal(run([9, 9, 7, 3, 1], { losePlaces: [2], loseLast: false }), 'ww---');
+  assert.equal(run([9, 7, 5], { losePlaces: [3, 6], loseLast: false }), 'w--');
+  assert.equal(losingText({ losePlaces: [3, 2], loseLast: true }, 8), '2nd, 3rd and last'); assert.equal(losingText({ losePlaces: [], loseLast: false }, 8), 'None');
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th']);
 });

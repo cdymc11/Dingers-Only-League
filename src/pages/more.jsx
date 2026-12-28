@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { DONATE_URL } from '../config.js';
-import { addDays, history, projected } from '../lib/scoring.js';
+import { history, losingText, projected } from '../lib/scoring.js';
 import { Badge, Btn, Confirm, Empty, Loading, Seg, Tiles, plural, share, shortDate } from '../ui.jsx';
 
 const go = (p) => { location.hash = p; };
@@ -68,7 +68,7 @@ export function MoveLog({ ctx, onUndo }) {
 
 export function Rules({ ctx }) {
   const s = ctx.settings;
-  const facts = [['Home run', plural(s.hrPts, 'pt')], ['Hit by pitch', plural(s.hbpPts, 'pt')], ['HR players', s.hrSlots], ['HBP players', s.hbpSlots], ['Moves per team', s.maxMoves], s.moveDeadline && ['Move deadline', shortDate(s.moveDeadline)], s.startDate && ['Counting from', shortDate(s.startDate)], ['Losing spots', [s.loseSecond && '2nd', s.loseLast && 'last'].filter(Boolean).join(' and ') || 'none']].filter(Boolean);
+  const facts = [['Home run', plural(s.hrPts, 'pt')], ['Hit by pitch', plural(s.hbpPts, 'pt')], ['HR players', s.hrSlots], ['HBP players', s.hbpSlots], ['Moves per team', s.maxMoves], s.moveDeadline && ['Move deadline', shortDate(s.moveDeadline)], s.startDate && ['Counting from', shortDate(s.startDate)], ['Losing spots', losingText(s, ctx.teams.length)]].filter(Boolean);
   return <section><h2 class="title">Rules</h2><dl class="facts card">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {ctx.league.rulesText && <div class="card prose">{ctx.league.rulesText}</div>}
     <h3 class="sub">Moves</h3><MoveLog ctx={ctx} /><p class="muted">Want to make a move? Your commissioner enters it.</p></section>;

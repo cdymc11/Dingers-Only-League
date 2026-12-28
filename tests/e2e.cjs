@@ -96,7 +96,7 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     await boss.goto(base + 'commish'); await btn(boss, 'Moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet.').waitFor();
     await boss.goto(base + 'standings'); assert.equal(await pts(boss, 'Team 1'), expect, 'undo restores');
 
-    step = 'scoring change'; await boss.goto(base + 'commish'); await boss.getByLabel('Points per HR').fill('2'); await btn(boss, 'Save settings').click(); await btn(boss, 'Save changes').click(); await boss.locator('dialog').waitFor({ state: 'detached' });
+    step = 'scoring change'; await boss.goto(base + 'commish'); await boss.getByLabel('Points per HR').fill('2'); await boss.getByLabel('1st', { exact: true }).check(); await boss.getByLabel('2nd', { exact: true }).uncheck(); await boss.getByLabel('3rd (last)').scrollIntoViewIfNeeded(); await shot(boss, '20-places'); await btn(boss, 'Save settings').click(); await btn(boss, 'Save changes').click(); await boss.locator('dialog').waitFor({ state: 'detached' });
     await btn(boss, 'Teams').click(); await btn(boss, /^.*Team 3/).click(); await boss.getByLabel('Score adjustment').fill('-3'); await boss.getByLabel('Reason').fill('Late to the draft'); await shot(boss, '13-commish-team'); await btn(boss, 'Save team').click(); await boss.getByText('Team saved').waitFor();
     await amy.goto(base + 'standings'); await amy.waitForTimeout(400); assert.equal(await pts(amy, 'Team 1'), expect * 2 - stats.events[108].reduce((a, e) => a + e[2], 0), 'amy sees new scoring');
 
@@ -106,6 +106,7 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     await btn(amy, 'Turn on notifications').click(); await amy.getByText('On for this phone').waitFor(); await btn(amy, 'The whole league').click(); await amy.getByText('Saved').waitFor(); await shot(amy, '19-alerts-on');
     await amy.reload(); await amy.getByText('On for this phone').waitFor(); assert.equal(await btn(amy, 'The whole league').getAttribute('aria-pressed'), 'true');
     await btn(amy, 'Turn off').click(); await btn(amy, 'Turn on notifications').waitFor();
+    await amy.goto(base + 'rules'); await amy.getByText('1st and last').waitFor();
     step = 'other pages'; for (const [t, text] of [['players', 'Players'], ['projected', 'Projected finish'], ['history', 'History'], ['rules', 'Rules'], ['more', 'More']]) { await amy.goto(base + t); await amy.getByRole('heading', { name: text, exact: true }).waitFor(); await shot(amy, `14-${t}`); }
     assert.equal(await amy.getByText('Commissioner', { exact: true }).count(), 0, 'no commissioner link for members');
     await amy.goto(base + 'commish'); await amy.getByText('Commissioner only').waitFor();

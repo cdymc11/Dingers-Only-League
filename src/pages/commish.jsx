@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, shortDate, useSave } from '../ui.jsx';
+import { losingPlaces, ordinal } from '../lib/scoring.js';
 import { MoveLog } from './more.jsx';
 
 export function Commish({ ctx }) {
@@ -12,13 +13,14 @@ export function Commish({ ctx }) {
 
 function Settings({ ctx }) {
   const { league, settings, draft, spots } = ctx;
-  const [f, setF] = useState({ ...settings, name: league.name, rulesText: league.rulesText || '' });
+  const [f, setF] = useState({ ...settings, losePlaces: losingPlaces(settings), name: league.name, rulesText: league.rulesText || '' });
   const [ask, setAsk] = useState(false);
   const [busy, run] = useSave();
   const num = (k, max, step = 1) => ({ type: 'number', inputmode: step < 1 ? 'decimal' : 'numeric', required: true, min: 0, max, step, value: f[k], onInput: (e) => setF({ ...f, [k]: e.target.value }) });
   const save = async () => {
     const { name, rulesText, ...s } = f;
     for (const k of ['hrPts', 'hbpPts', 'hrSlots', 'hbpSlots', 'maxMoves']) s[k] = Number(s[k]);
+    delete s.loseSecond;
     s.moveDeadline ||= null; s.startDate ||= null;
     await db.saveLeague(league, { name: name.trim(), rulesText: rulesText.trim(), settings: s });
   };
@@ -31,8 +33,10 @@ function Settings({ ctx }) {
       <Field label="Start counting on" hint="Leave blank to count from Opening Day."><input type="date" value={f.startDate || ''} onInput={(e) => setF({ ...f, startDate: e.target.value })} /></Field></div>
     <div class="card"><h3>Rosters</h3><div class="two"><Field label="HR players"><input {...num('hrSlots', 15)} disabled={running} /></Field><Field label="HBP players"><input {...num('hbpSlots', 10)} disabled={running} /></Field></div>{running && <p class="muted">Roster size is locked while the draft is running.</p>}</div>
     <div class="card"><h3>Moves</h3><div class="two"><Field label="Moves per team"><input {...num('maxMoves', 99)} /></Field><Field label="Deadline"><input type="date" value={f.moveDeadline || ''} onInput={(e) => setF({ ...f, moveDeadline: e.target.value })} /></Field></div></div>
-    <div class="card"><h3>Who loses?</h3><label class="check"><input type="checkbox" checked={f.loseSecond} onChange={(e) => setF({ ...f, loseSecond: e.target.checked })} />2nd place</label><label class="check"><input type="checkbox" checked={f.loseLast} onChange={(e) => setF({ ...f, loseLast: e.target.checked })} />Last place</label>
-      <Field label="Rules and punishments" hint="Everyone in the league can read this."><textarea rows={8} maxLength={4000} value={f.rulesText} onInput={(e) => setF({ ...f, rulesText: e.target.value })} /></Field></div>
+    <div class="card"><h3>Who loses?</h3><p class="muted">Check every place that loses. Last place stays last if you add or remove teams.</p>
+      <div class="places">{ctx.teams.slice(1).map((_, i) => i + 1).map((n) => <label key={n} class="check"><input type="checkbox" checked={f.losePlaces.includes(n)} onChange={(e) => setF({ ...f, losePlaces: e.target.checked ? [...f.losePlaces, n].sort((a, b) => a - b) : f.losePlaces.filter((x) => x !== n) })} />{ordinal(n)}</label>)}
+        <label class="check"><input type="checkbox" checked={f.loseLast} onChange={(e) => setF({ ...f, loseLast: e.target.checked })} />{ordinal(ctx.teams.length)} (last)</label></div>
+      <Field label="Rules and punishments" hint="Everyone in the league can read this. The checkboxes don’t change this text, so update it to match."><textarea rows={8} maxLength={4000} value={f.rulesText} onInput={(e) => setF({ ...f, rulesText: e.target.value })} /></Field></div>
     <button class="btn gold wide" disabled={busy}>Save settings</button>
     {ask && <Confirm title="Change a league in progress?" action="Save changes" onClose={() => setAsk(false)} onYes={save} text={`Scores update for everyone right away, all the way back to the start of the season.${slots ? ' New roster spots stay empty until you fill them, and shrinking rosters doesn’t remove anyone, so check each team under Teams.' : ''}`} />}
   </form>;

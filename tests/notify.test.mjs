@@ -9,6 +9,12 @@ const { getFirestore } = await import(createRequire(new URL('../notifier/run.mjs
 const db = getFirestore(initializeApp({ projectId: 'demo-dingers' }));
 const day = '2027-05-02';
 
+// The rules tests share this database, so start clean. The emulator host is only set locally.
+test.before(async () => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'only run against the emulator');
+  await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-dingers/databases/(default)/documents`, { method: 'DELETE' });
+});
+
 test('the right people hear about the right players, once', async () => {
   const W = (p, d) => db.doc(p).set(d);
   const phone = (uid, id, x = {}) => W(`users/${uid}/push/${id}`, { endpoint: `https://fcm.googleapis.com/${id}`, p256dh: 'k', auth: 'a', mode: 'mine', at: 1, ...x });
