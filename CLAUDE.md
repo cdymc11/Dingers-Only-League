@@ -25,3 +25,6 @@ See README.md for the layout and commands.
 - Projections (`src/lib/projections.js`) use three seasons of MLB and minor-league stats, backtested on 2026. A third number
   means "if he plays regularly". Bump `PROJ_VERSION` when changing them.
 - The Google button only shows if Google is enabled in Firebase Authentication.
+- Notifications run free on GitHub (`notify.yml`, `notifier/`), because the owner chose not to use a paid Firebase plan. So there
+  are no instant alerts such as "you're on the clock". Action logs are public: never print names, ids or endpoints there.
+- `public/sw.js` handles notifications only. Never add page caching to it: stale copies stranded users before.

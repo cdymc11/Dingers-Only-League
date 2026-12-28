@@ -102,6 +102,7 @@ export function Account({ user, leagues, onRename }) {
       <Field label="Your name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <p class="muted">Signed in as {user.email}. Your league can’t see your email.</p>
       <button class="btn gold" disabled={busy || !name.trim() || name.trim() === user.name}>Save name</button></form>
+    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span aria-hidden="true">›</span></a></li></ul>
     <div class="card"><Btn kind="wide" onClick={() => { go('/'); db.logOut(); }}>Sign out</Btn><Btn kind="wide quiet-danger" onClick={() => setDel(true)}>Delete my account</Btn></div>
     {del && <Sheet title="Delete your account?" onClose={() => setDel(false)}><form onSubmit={(e) => { e.preventDefault(); run(() => db.deleteAccount(pw, ids), 'Account deleted'); }}>
       <p>This removes you from every league and can’t be undone. Your teams stay so someone else can take over.</p>

@@ -26,6 +26,10 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
         if (u.includes('boxscore')) return r.fulfill({ json: { teams: { away: { players: { a: { person: { id: 100 }, stats: { batting: { homeRuns: 2, hitByPitch: 0 } } } } }, home: {} } } });
         const live = u.includes(today);
         return r.fulfill({ json: { dates: live ? [{ games: [{ gamePk: 1, gameType: 'R', officialDate: today, gameDate: new Date().toISOString(), status: { abstractGameState: 'Live', detailedState: 'In Progress' }, linescore: { currentInning: 7, inningState: 'Bottom' }, teams: { away: team('NYY', 5), home: team('BOS', 3) } }] }] : [] } }); });
+      await c.grantPermissions(['notifications'], { origin: 'http://127.0.0.1:4173' });
+      // The test browser has no push network, so stand in for the phone's part.
+      await c.addInitScript(() => { const sub = () => (localStorage.sub ? { endpoint: 'https://fcm.googleapis.com/test', toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/test', keys: { p256dh: 'a', auth: 'b' } }), unsubscribe: async () => { delete localStorage.sub; return true; } } : null);
+        PushManager.prototype.subscribe = async () => { localStorage.sub = 1; return sub(); }; PushManager.prototype.getSubscription = async () => sub(); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); Notification.requestPermission = async () => 'granted'; });
       const p = await c.newPage(); pages.push(p); p.setDefaultTimeout(9000);
       p.on('pageerror', (e) => errs.push(`${who}: ${e.message}`));
       p.on('console', (m) => (m.type() === 'error' || m.text().includes('retry')) && errs.push(`${who} console: ${m.text().slice(0, 300)}`));
@@ -96,6 +100,12 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     await btn(boss, 'Teams').click(); await btn(boss, /^.*Team 3/).click(); await boss.getByLabel('Score adjustment').fill('-3'); await boss.getByLabel('Reason').fill('Late to the draft'); await shot(boss, '13-commish-team'); await btn(boss, 'Save team').click(); await boss.getByText('Team saved').waitFor();
     await amy.goto(base + 'standings'); await amy.waitForTimeout(400); assert.equal(await pts(amy, 'Team 1'), expect * 2 - stats.events[108].reduce((a, e) => a + e[2], 0), 'amy sees new scoring');
 
+    step = 'notifications'; await amy.goto(base + 'more'); await amy.getByText('Notifications').click(); await btn(amy, 'Turn on notifications').waitFor(); await shot(amy, '18-alerts');
+    await btn(amy, 'Turn on notifications').click(); await amy.getByText('aren’t ready yet').waitFor();
+    const saved = await fetch('http://127.0.0.1:8080/v1/projects/demo-dingers/databases/(default)/documents/config/push', { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { publicKey: { stringValue: 'KEY' } } }) }); assert(saved.ok);
+    await btn(amy, 'Turn on notifications').click(); await amy.getByText('On for this phone').waitFor(); await btn(amy, 'The whole league').click(); await amy.getByText('Saved').waitFor(); await shot(amy, '19-alerts-on');
+    await amy.reload(); await amy.getByText('On for this phone').waitFor(); assert.equal(await btn(amy, 'The whole league').getAttribute('aria-pressed'), 'true');
+    await btn(amy, 'Turn off').click(); await btn(amy, 'Turn on notifications').waitFor();
     step = 'other pages'; for (const [t, text] of [['players', 'Players'], ['projected', 'Projected finish'], ['history', 'History'], ['rules', 'Rules'], ['more', 'More']]) { await amy.goto(base + t); await amy.getByRole('heading', { name: text, exact: true }).waitFor(); await shot(amy, `14-${t}`); }
     assert.equal(await amy.getByText('Commissioner', { exact: true }).count(), 0, 'no commissioner link for members');
     await amy.goto(base + 'commish'); await amy.getByText('Commissioner only').waitFor();

@@ -9,7 +9,7 @@ const go = (p) => { location.hash = p; };
 export function More({ ctx }) {
   const rows = [ctx.isCommish && ['commish', 'Commissioner', 'Scoring, rosters, moves and teams'], ['people', 'Invite and members', plural(ctx.members.length, 'person').replace('persons', 'people')], ['rules', 'Rules and moves', 'How this league works'], ['projected', 'Projected finish', 'Where this is heading'], ['history', 'History', 'The race so far'], ctx.draft?.status === 'done' && ['draft', 'Draft results', 'Every pick']].filter(Boolean);
   return <section><h2 class="title">More</h2><ul class="list card flush">{rows.map(([k, t, s]) => <li key={k}><a class="nav-row" href={`#/l/${ctx.id}/${k}`}><span class="who"><b>{t}</b><small>{s}</small></span><span aria-hidden="true">›</span></a></li>)}</ul>
-    <ul class="list card flush"><li><a class="nav-row" href="#/"><b>Switch league</b><span aria-hidden="true">›</span></a></li><li><a class="nav-row" href="#/account"><b>Account</b><span aria-hidden="true">›</span></a></li>
+    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span aria-hidden="true">›</span></a></li><li><a class="nav-row" href="#/"><b>Switch league</b><span aria-hidden="true">›</span></a></li><li><a class="nav-row" href="#/account"><b>Account</b><span aria-hidden="true">›</span></a></li>
       {DONATE_URL && <li><a class="nav-row" href={DONATE_URL} target="_blank" rel="noopener"><b>Support Dingers Only</b><span aria-hidden="true">↗</span></a></li>}</ul>
     <p class="muted center">Not affiliated with Major League Baseball.</p></section>;
 }

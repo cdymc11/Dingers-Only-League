@@ -18,6 +18,8 @@ Leagues made with the old version won't open in this one.
 - `src/lib/scoring.js` works out every score. No totals are saved anywhere.
 - `scripts/update-stats.mjs` runs four times a day on GitHub (`stats.yml`) and saves `<season>.json` to the `data` branch.
   While someone has the app open, it adds today's games live.
+- `notifier/` sends home run and HBP alerts from GitHub (`notify.yml`). The service account in the `FIREBASE_SERVICE_ACCOUNT`
+  secret needs the "Cloud Datastore User" role.
 - Donation link: set `DONATE_URL` in `src/config.js`.
 
 ## Commands

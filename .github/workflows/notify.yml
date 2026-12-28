@@ -1,0 +1,30 @@
+name: Send notifications
+
+on:
+  schedule:
+    # Game hours in season. GitHub often starts these late.
+    - cron: '3-58/5 16-23 * 3-11 *'
+    - cron: '3-58/5 0-6 * 3-11 *'
+    # All year: confirmation messages for people who just turned alerts on.
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['notifier/**', .github/workflows/notify.yml]
+
+permissions:
+  contents: read
+
+concurrency: notify
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: notifier/package-lock.json }
+      - run: npm ci --prefix notifier --no-audit --no-fund
+      - run: node notifier/run.mjs
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

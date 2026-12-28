@@ -18,6 +18,18 @@ service cloud.firestore {
       allow read, write: if signedIn() && me() == uid;
     }
 
+    // Phones that get this person's notifications. Only they (and the sender) can see them.
+    match /users/{uid}/push/{d} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'mode', 'welcome', 'at'])
+        && request.resource.data.endpoint.matches('https://.*') && request.resource.data.endpoint.size() < 1500
+        && request.resource.data.p256dh.size() < 200 && request.resource.data.auth.size() < 100
+        && request.resource.data.mode in ['mine', 'league'];
+    }
+    // The public half of the notification key. The private half is in /server, which nobody can read.
+    match /config/push { allow get: if signedIn(); }
+
     // Anyone signed in can look up ONE invite code, but nobody can list them.
     match /invites/{code} {
       allow get: if signedIn();

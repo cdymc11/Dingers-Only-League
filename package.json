@@ -8,7 +8,7 @@
     "build": "vite build",
     "emulators": "firebase emulators:start --project demo-dingers",
     "test": "node --test tests/scoring.test.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-dingers \"node --test tests/rules.test.mjs\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-dingers \"node --test tests/rules.test.mjs && node --test tests/notify.test.mjs\"",
     "test:e2e": "VITE_EMULATORS=1 vite build --outDir dist && firebase emulators:exec --only auth,firestore --project demo-dingers \"node tests/e2e.cjs\"; vite build"
   },
   "dependencies": {

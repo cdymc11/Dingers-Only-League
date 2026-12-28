@@ -139,3 +139,10 @@ test('auto-pick moves on when the queued player is gone or there is no queue', a
   await yes(updateDoc(D(as('boss'), 'draft', 'state'), { turnStartedAt: T.fromMillis(Date.now() - 60000) }));
   await yes(auto('bob', { pid: 6, type: 'hbp', n: 2, team: 't1', counts: { t2_hr: 1, t1_hr: 1, t1_hbp: 1 } }));
 });
+test('phone records are private and server secrets are unreachable', async () => {
+  const x = as('amy'), P = (db) => doc(db, 'users', 'amy', 'push', 'd1'), ok = { endpoint: 'https://fcm.googleapis.com/x', p256dh: 'a', auth: 'b', mode: 'mine', at: 1 };
+  await yes(setDoc(P(x), ok)); await yes(getDoc(P(x))); await no(getDoc(P(as('bob')))); await no(setDoc(P(as('bob')), ok));
+  await no(setDoc(P(x), { ...ok, mode: 'all' })); await no(setDoc(P(x), { ...ok, endpoint: 'http://x' })); await no(setDoc(P(x), { ...ok, extra: 1 }));
+  await yes(getDoc(doc(x, 'config', 'push'))); await no(setDoc(doc(x, 'config', 'push'), { publicKey: 'evil' }));
+  await no(getDoc(doc(x, 'server', 'push'))); await no(setDoc(doc(x, 'server', 'push'), { a: 1 }));
+});

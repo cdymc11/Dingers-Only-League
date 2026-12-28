@@ -53,7 +53,18 @@ export async function googleReady() {
 }
 export const hasPassword = () => !!auth.currentUser?.providerData.some((p) => p.providerId === 'password');
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
-export const logOut = () => signOut(auth);
+export async function logOut() {
+  // Whoever uses this phone next shouldn't get your alerts.
+  await import('./push.js').then((p) => p.turnOff()).catch(() => {});
+  await signOut(auth);
+}
+
+// ---- Notifications (one record per phone, private to its owner) ----
+const pushDoc = (id) => doc(db, 'users', auth.currentUser.uid, 'push', id);
+export const getPushKey = async () => (await getDoc(doc(db, 'config', 'push'))).data()?.publicKey;
+export const readPush = async (id) => (await getDoc(pushDoc(id))).data() || null;
+export const savePush = (id, data) => setDoc(pushDoc(id), data, { merge: true });
+export const dropPush = (id) => deleteDoc(pushDoc(id));
 
 export async function renameMe(name, leagueIds) {
   await updateProfile(auth.currentUser, { displayName: name });
@@ -77,6 +88,7 @@ export async function deleteAccount(password, leagueIds) {
   }
   for (const id of joined) await leaveLeague(id);
   for (const id of leagueIds) await deleteDoc(mine(id));
+  for (const d of (await getDocs(collection(db, 'users', user.uid, 'push'))).docs) await deleteDoc(d.ref);
   await deleteUser(user);
 }
 
