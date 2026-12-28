@@ -24,7 +24,10 @@ for (const season of seasons) {
   Object.assign(stats, dates);
 
   let players = await fetchPlayers(season).catch(() => ({}));
-  if (Object.keys(players).length < 300) players = { ...(await fetchPlayers(season - 1)), ...players };
+  // Free agents drop off the new season's list, but people still want to draft them.
+  const listed = Object.keys(players).length >= 300;
+  const before = await fetchPlayers(season - 1).catch(() => ({}));
+  for (const [id, [name, team, pos]] of Object.entries(before)) players[id] ||= [name, listed ? 'FA' : team, pos];
   stats.players = { ...stats.players, ...players };
   stats.prior = await fetchSeasonTotals(season - 1);
 
