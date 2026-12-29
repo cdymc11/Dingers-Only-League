@@ -4,14 +4,14 @@ import { DEFAULT_SETTINGS } from '../lib/scoring.js';
 import { baseballToday } from '../lib/mlb.js';
 import { useStats } from '../stats.js';
 import { Badge, Btn, Empty, Icon, Loading, Top, useSave } from '../ui.jsx';
-import { Overview, Standings, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest } from './season.jsx';
+import { Home, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest } from './season.jsx';
 import { Draft, useAutoDraft } from './draft.jsx';
 import { LeaguePage, History, Rules, People } from './more.jsx';
 import { Commish } from './commish.jsx';
 
 const go = (p) => { location.hash = p; };
 const NEED = ['league', 'draft', 'members', 'teams', 'players', 'moves'];
-const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, league: LeaguePage, rules: Rules, people: People, commish: Commish };
+const PAGES = { standings: Home, projected: Home, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, league: LeaguePage, rules: Rules, people: People, commish: Commish };
 
 export function League({ id, tab, arg, sub, user, leagues }) {
   const [d, setD] = useState({});
@@ -49,11 +49,10 @@ export function League({ id, tab, arg, sub, user, leagues }) {
 
   // Rosters entered by hand skip the draft, so don't keep offering it all season.
   const drafting = ctx.drafting = ctx.draft?.status !== 'done' && !(ctx.spots.length && (!ctx.draft || ctx.draft.status === 'setup'));
-  // There's nothing to rank until the draft is done, so Draft borrows that spot.
-  const ranks = drafting ? 'home' : 'standings';
-  const nav = [['home', 'Home', 'overview'], drafting ? ['draft', 'Draft'] : ['standings', 'Standings'], ['team', 'My team'], ['players', 'Players'], ['league', 'League']];
-  const on = { standings: ranks, projected: ranks, history: ranks, team: !arg || arg === ctx.myTeam?.id ? 'team' : ranks, players: 'players', longest: 'players', draft: drafting ? 'draft' : 'league', league: 'league', moves: 'league', rules: 'league', people: 'league', commish: 'league' }[tab] || 'home';
-  const Page = PAGES[tab] || Overview;
+  // A league has no scores until its draft is done, so Draft borrows that spot.
+  const nav = [['home', 'Home', 'standings'], drafting ? ['draft', 'Draft'] : ['recent', 'Scores'], ['team', 'My team'], ['players', 'Players'], ['league', 'League']];
+  const on = { recent: drafting ? 'home' : 'recent', team: !arg || arg === ctx.myTeam?.id ? 'team' : 'home', players: 'players', longest: 'players', draft: drafting ? 'draft' : 'league', league: 'league', moves: 'league', rules: 'league', people: 'league', commish: 'league' }[tab] || 'home';
+  const Page = PAGES[tab] || Home;
   const myTurn = ctx.draft?.status === 'active' && ctx.myTeam && ctx.draft.order[ctx.draft.current] === ctx.myTeam.id;
   const locked = !ctx.myTeam && !(ctx.isCommish && ['commish', 'people', 'league'].includes(tab));
   ctx.blocked = locked && ctx.teams.some((t) => !t.ownerUid);

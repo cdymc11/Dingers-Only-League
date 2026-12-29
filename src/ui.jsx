@@ -78,7 +78,7 @@ export const Shell = ({ ctx, top, tabs, plain, children }) => <>{top}{tabs}<main
 // Every icon in the app: 24 by 24, drawn with one line weight. Never type a symbol such as an arrow or a star,
 // because phones draw those differently.
 const ICONS = {
-  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', standings: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3.5 5M17 6h3c0 3-1 4.5-3.5 5M12 14v4M8 20h8M9.5 18h5', league: 'M6 3v18M6 4l14 5-14 5', // trophy, pennant
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', recent: 'M3 6h18v12H3zM12 6v12M7.5 9.5v5M15 9.5h3v5h-3z', league: 'M6 3v18M6 4l14 5-14 5', // scoreboard, pennant
   team: 'M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z', // jersey
   players: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21',
   draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20c.5-4 3.5-5.5 7.5-5.5s7 1.5 7.5 5.5',

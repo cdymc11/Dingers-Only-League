@@ -12,17 +12,16 @@ const lastName = (n) => n.split(' ').slice(1).join(' ') || n;
 const signed = (n) => (n > 0 ? '+' : '') + n;
 
 const tabsFor = (label, items) => ({ ctx, on }) => <Tabs label={label} on={on} items={items.map(([k, t]) => [k, t, `#/l/${ctx.id}/${k}`])} />;
-const HomeTabs = tabsFor('Home', [['overview', 'Overview'], ['recent', 'Scores']]);
-export const RankTabs = tabsFor('Standings', [['standings', 'Table'], ['history', 'Season chart']]);
+export const HomeTabs = tabsFor('Home', [['standings', 'Standings'], ['history', 'Season chart']]);
 const PlayerTabs = tabsFor('Players', [['players', 'All players'], ['longest', 'Longest dingers']]);
 
 // The league's name opens the list of your leagues.
-function HomeTop({ ctx }) {
+export function HomeTop({ ctx }) {
   const [open, setOpen] = useState(false);
   const { league, teams, id } = ctx;
   return <><Top mine title={<button type="button" class="switch" aria-haspopup="dialog" onClick={() => setOpen(true)}>{league.name}<Icon name="open" /></button>}
     sub={ctx.live ? <span class="live">Games in progress</span> : `${plural(teams.length, 'team')}, ${league.season} season`} />
-    {open && <Sheet title="Your leagues" onClose={() => setOpen(false)}><ul class="list">{ctx.leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" aria-current={l.id === id ? 'true' : undefined} onClick={() => { setOpen(false); go(`/l/${l.id}/overview`); }}><b>{l.name}</b><Icon name={l.id === id ? 'check' : 'go'} /></button></li>)}</ul>
+    {open && <Sheet title="Your leagues" onClose={() => setOpen(false)}><ul class="list">{ctx.leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" aria-current={l.id === id ? 'true' : undefined} onClick={() => { setOpen(false); go(`/l/${l.id}/standings`); }}><b>{l.name}</b><Icon name={l.id === id ? 'check' : 'go'} /></button></li>)}</ul>
       <Btn kind="wide" onClick={() => go('/')}>Start or join a league</Btn></Sheet>}</>;
 }
 
@@ -35,30 +34,32 @@ function Rows({ ctx, rows, head, cells, tight }) {
       {cells(r).map((c, i) => <span key={i} class="num">{c}</span>)}<Tiles small n={r.points} /><Icon name="go" /></button></li>)}</ol>;
 }
 
-export function Overview({ ctx }) {
-  const { teams, spots, stats, settings, draft, id, isCommish, today } = ctx;
-  const begin = !spots.length, open = teams.filter((t) => !t.ownerUid).length;
-  const wrap = (x) => <Shell ctx={ctx} top={<HomeTop ctx={ctx} />} tabs={<HomeTabs ctx={ctx} on="overview" />}>{x}</Shell>;
-  const detail = useDetail(stats);
-  if (!stats && !begin) return wrap(<Loading text="Counting dingers" />);
-  const far = longest(detail, settings, spots, 3);
-  const rows = standings(teams, spots, stats, settings), range = last30(stats, today), news = latest(spots, stats, settings, 5);
-  const month = (r) => standings([r.team], spots, stats, settings, range)[0].points;
-  const [a, b] = rows, ma = b && month(a), mb = b && month(b);
-  const side = (r) => <a href={`#/l/${id}/team/${r.team.id}`}><Badge team={r.team} size="md" /><b>{r.team.name}</b><small>{[r.team.owner, ordinal(r.rank)].filter(Boolean).join(', ')}</small><Tiles n={r.points} /></a>;
-  return wrap(<section>
-    {(begin || ctx.drafting) && <div class="card callout"><h2>{draft?.status === 'active' || draft?.status === 'paused' ? 'The draft is on' : 'Draft day is next'}</h2>
+// Home is the standings. Until the draft is done there's nothing to rank, so it's the draft and who's in.
+export function Home({ ctx, tab }) {
+  const { teams, spots, stats, settings, draft, id, isCommish, today, drafting } = ctx;
+  const [view, setView] = useState(tab === 'projected' ? 'projected' : 'season');
+  const wrap = (x) => <Shell ctx={ctx} top={<HomeTop ctx={ctx} />} tabs={!drafting && <HomeTabs ctx={ctx} on="standings" />}><section>{x}</section></Shell>;
+  if (!stats && spots.length) return wrap(<Loading text="Counting dingers" />);
+  const now = standings(teams, spots, stats, settings);
+  if (drafting) {
+    const open = teams.filter((t) => !t.ownerUid).length;
+    return wrap(<><div class="card callout"><h2>{draft?.status === 'active' || draft?.status === 'paused' ? 'The draft is on' : 'Draft day is next'}</h2>
       <p>{open ? `${plural(open, 'team')} still ${open === 1 ? 'needs' : 'need'} an owner.` : 'Every team has an owner.'}</p>
       <div class="row-btns"><Btn kind="primary" onClick={() => go(`/l/${id}/draft`)}>{draft?.status === 'active' ? 'Go to the draft' : 'See the draft'}</Btn><Btn onClick={() => go(`/l/${id}/people`)}>Invite friends</Btn></div>
-      {isCommish && begin && <p class="muted">Set your scoring and rosters under League, then Commissioner.</p>}</div>}
-    {news.length > 0 && b && <Card title="The race for first"><div class="race"><div class="sides">{side(a)}<span>vs</span>{side(b)}</div>
-      {ma + mb > 0 && <><div class="split" aria-hidden="true"><i style={{ flex: Math.max(0, ma) }} /><i style={{ flex: Math.max(0, mb) }} /></div><p><b>{ma}</b><span>Points, last 30 days</span><b>{mb}</b></p></>}</div></Card>}
-    {news.length > 0 && <Card title="Latest dingers" more="See all" href={`#/l/${id}/recent`}><ul class="list">{news.map((x) => <li key={x.spot.id + x.day}><button type="button" class="prow" onClick={() => ctx.openPlayer({ playerId: x.spot.playerId, name: x.spot.name, spot: x.spot })}>
+      {isCommish && !spots.length && <p class="muted">Set your scoring and rosters under League, then Commissioner.</p>}</div>
+      <Card title="Teams"><Rows ctx={ctx} rows={now} head={['Pts']} cells={() => []} /></Card></>);
+  }
+  const range = last30(stats, today), month = standings(teams, spots, stats, settings, range), of = (l, r) => l.find((x) => x.team.id === r.team.id), news = latest(spots, stats, settings, 5);
+  return wrap(<><Seg label="Which points" value={view} onChange={setView} options={[['season', 'Season'], ['month', 'Last 30 days'], ['projected', 'Projected']]} />
+    {view === 'season' && <><Rows ctx={ctx} tight rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
+      <p class="key-line"><i />Losing places: {losingText(settings, teams.length)}</p></>}
+    {view === 'month' && <><Rows ctx={ctx} rows={month.map((r) => ({ ...r, status: null }))} head={['HR', 'HBP', 'Pts']} cells={(r) => [r.hr, r.hbp]} />
+      <p class="muted">Points from {shortDate(range.since)} to {shortDate(range.through)}. This doesn’t decide who wins or loses.</p></>}
+    {view === 'projected' && <><Rows ctx={ctx} rows={projected(teams, spots, stats, settings, today)} head={['Now', 'Finish']} cells={(r) => [of(now, r).points]} />
+      <p class="muted">Points so far, plus the rest of the season at a blend of each player’s preseason projection and this year’s pace. Projections use the last three seasons, minor leagues included, and assume rookies play regularly.</p></>}
+    {news.length > 0 && <Card title="Latest dingers" more="Scores" href={`#/l/${id}/recent`}><ul class="list">{news.map((x) => <li key={x.spot.id + x.day}><button type="button" class="prow" onClick={() => ctx.openPlayer({ playerId: x.spot.playerId, name: x.spot.name, spot: x.spot })}>
       <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b><Icon name="go" /></button></li>)}</ul></Card>}
-    {(ctx.drafting || !news.length) && <Card title="Teams"><Rows ctx={ctx} rows={rows} head={['Pts']} cells={() => []} /></Card>}
-    {far.length > 0 && <Card title="Longest dingers" more="See all" href={`#/l/${id}/longest`}><FarList ctx={ctx} rows={far} /></Card>}
-    {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}
-  </section>);
+    {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}</>);
 }
 function headline({ spot, n, total }) {
   const who = lastName(spot.name);
@@ -80,23 +81,6 @@ export function Longest({ ctx }) {
       <p class="muted">{scope === 'league' ? 'Home runs that counted for a team in your league.' : 'The 50 longest home runs in the majors this season.'} Distances come in a few hours after each game.</p></>
       : <Empty title="Nothing measured yet">Distances show up a few hours after each game.</Empty>}
   </section></Shell>;
-}
-
-export function Standings({ ctx, tab }) {
-  const { teams, spots, stats, settings, today, league } = ctx;
-  const [view, setView] = useState(tab === 'projected' ? 'projected' : 'season');
-  const wrap = (x) => <Shell ctx={ctx} top={<Top mine title="Standings" sub={league.name} />} tabs={<RankTabs ctx={ctx} on="standings" />}><section>
-    <Seg label="Which points" value={view} onChange={setView} options={[['season', 'Season'], ['month', 'Last 30 days'], ['projected', 'Projected']]} />{x}</section></Shell>;
-  if (!stats && spots.length) return wrap(<Loading text="Counting dingers" />);
-  const range = last30(stats, today), now = standings(teams, spots, stats, settings);
-  const month = standings(teams, spots, stats, settings, range), of = (l, r) => l.find((x) => x.team.id === r.team.id);
-  if (view === 'month') return wrap(<><Rows ctx={ctx} rows={month.map((r) => ({ ...r, status: null }))} head={['HR', 'HBP', 'Pts']} cells={(r) => [r.hr, r.hbp]} />
-    <p class="muted">Points from {shortDate(range.since)} to {shortDate(range.through)}. This doesn’t decide who wins or loses.</p></>);
-  if (view === 'projected') return wrap(!spots.length ? <Empty title="Nothing to project yet">Check back once the draft is done.</Empty> : <><Rows ctx={ctx} rows={projected(teams, spots, stats, settings, today)} head={['Now', 'Finish']} cells={(r) => [of(now, r).points]} />
-    <p class="muted">Points so far, plus the rest of the season at a blend of each player’s preseason projection and this year’s pace. Projections use the last three seasons, minor leagues included, and assume rookies play regularly.</p></>);
-  return wrap(<><Rows ctx={ctx} tight rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
-    <p class="key-line"><i />Losing places: {losingText(settings, teams.length)}</p>
-    {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}</>);
 }
 
 export function MovesPage({ ctx }) {
@@ -145,11 +129,11 @@ export function Players({ ctx }) {
 
 export function Recent({ ctx }) {
   const { stats, settings, teams, spots, today, games, league } = ctx;
-  const top = <HomeTop ctx={ctx} />, tabs = <HomeTabs ctx={ctx} on="recent" />;
+  const top = <Top mine title="Scores" sub={ctx.live ? <span class="live">Games in progress</span> : league.name} />;
   const past = stats && today > stats.seasonEnd;
   const [span, setSpan] = useState('today');
-  if (!stats) return <Shell ctx={ctx} top={top} tabs={tabs}><Loading text="Loading recent games" /></Shell>;
-  if (today < stats.seasonStart) return <Shell ctx={ctx} top={top} tabs={tabs}><Empty title="No games yet">The {league.season} season starts {shortDate(stats.seasonStart)}.</Empty></Shell>;
+  if (!stats) return <Shell ctx={ctx} top={top}><Loading text="Loading recent games" /></Shell>;
+  if (today < stats.seasonStart) return <Shell ctx={ctx} top={top}><Empty title="No games yet">The {league.season} season starts {shortDate(stats.seasonStart)}.</Empty></Shell>;
   const end = past ? stats.seasonEnd : today;
   const dow = new Date(end + 'T12:00:00Z').getUTCDay();
   const range = { today: [end, end], yesterday: [addDays(end, -1), addDays(end, -1)], week: [addDays(end, -((dow + 6) % 7)), end] }[span];
@@ -158,7 +142,7 @@ export function Recent({ ctx }) {
   const rows = teams.map((team) => { const hits = all.filter((s) => s.teamId === team.id).sort((a, b) => b.pts - a.pts); return { team, hits, points: Math.round(hits.reduce((n, s) => n + s.pts, 0) * 100) / 100 }; }).sort((a, b) => b.points - a.points);
   const day = games[range[0]];
   const owner = new Map(spots.filter((s) => !s.droppedOn).map((s) => [s.playerId, s]));
-  return <Shell ctx={ctx} top={top} tabs={tabs}><section>
+  return <Shell ctx={ctx} top={top}><section>
     <Seg label="When" value={span} onChange={setSpan} options={[['today', past ? 'Last day' : 'Today'], ['yesterday', past ? 'Day before' : 'Yesterday'], ['week', past ? 'Last week' : 'This week']]} />
     <p class="muted">{range[0] === range[1] ? shortDate(range[0]) : `${shortDate(range[0])} to ${shortDate(range[1])}`}</p>
     {spots.length > 0 && (all.length ? <ul class="card flush list">{rows.map((r) => <li key={r.team.id} class="recent-row"><Badge team={r.team} /><div class="who"><b>{r.team.name}</b><small>{r.hits.length ? r.hits.map((s) => `${s.name} +${s.pts}`).join(', ') : 'Better luck tomorrow'}</small></div><Tiles small n={r.points} /></li>)}</ul>

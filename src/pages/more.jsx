@@ -3,7 +3,7 @@ import * as db from '../db.js';
 import { DONATE_URL } from '../config.js';
 import { history, losingText } from '../lib/scoring.js';
 import { Badge, Btn, Icon, Confirm, Empty, Loading, Seg, Shell, Top, plural, share, shortDate } from '../ui.jsx';
-import { RankTabs } from './season.jsx';
+import { HomeTabs, HomeTop } from './season.jsx';
 
 const go = (p) => { location.hash = p; };
 
@@ -19,7 +19,7 @@ export function History({ ctx }) {
   const [span, setSpan] = useState('season');
   const [pick, setPick] = useState(null);
   const [at, setAt] = useState(null);
-  const wrap = (x) => <Shell ctx={ctx} top={<Top mine title="Standings" sub={ctx.league.name} />} tabs={<RankTabs ctx={ctx} on="history" />}>{x}</Shell>;
+  const wrap = (x) => <Shell ctx={ctx} top={<HomeTop ctx={ctx} />} tabs={<HomeTabs ctx={ctx} on="history" />}>{x}</Shell>;
   if (!stats) return wrap(<Loading />);
   const start = settings.startDate > stats.seasonStart ? settings.startDate : stats.seasonStart;
   const end = today < stats.seasonEnd ? today : stats.seasonEnd;
