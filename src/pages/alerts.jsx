@@ -21,7 +21,7 @@ export function Alerts() {
     {HELP[state] ? <div class="card"><h2>{HELP[state][0]}</h2><p>{HELP[state][1]}</p></div> : <div class="card">
       <p>Get a buzz when a player homers, or when an HBP player gets plunked.</p>
       <div class="field"><span>Tell me about</span><Seg label="Tell me about" value={mode} onChange={change} options={[['mine', 'My players'], ['league', 'The whole league']]} /></div>
-      {on ? <><p class="note">On for this phone. If you just turned it on, a confirmation arrives within an hour or two.</p><Btn kind="wide" busy={busy} onClick={async () => { await run(push.turnOff, 'Notifications off'); check(); }}>Turn off</Btn></>
+      {on ? <><p class="note ok">On for this phone. If you just turned it on, a confirmation arrives within an hour or two.</p><Btn kind="wide" busy={busy} onClick={async () => { await run(push.turnOff, 'Notifications off'); check(); }}>Turn off</Btn></>
         : <Btn kind="primary wide" busy={busy} onClick={async () => { await run(() => push.turnOn(mode), 'Notifications on'); check(); }}>{busy ? 'Turning on…' : 'Turn on notifications'}</Btn>}
       <p class="muted">Alerts usually run 5 to 30 minutes behind the game, sometimes longer. Turn them on separately on each phone you use.</p></div>}
   </main></>;

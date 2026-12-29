@@ -82,10 +82,10 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
 
     step = 'draft'; await amy.goto(base + 'draft'); await amy.getByText('Get ready to draft').waitFor(); assert(await btn(amy, 'Continue with Google').count() === 0);
     await btn(amy, 'Queue Dex Upperdeck').click(); await btn(amy, 'Queue Obi Slugger').click(); await btn(amy, 'Queue Eli Fencer').click(); await shot(amy, '07a-prep');
-    await btn(amy, 'My queue (3)').click(); await btn(amy, 'Move Eli Fencer up').click(); await amy.locator('.prow', { hasText: 'Eli' }).locator('.rk', { hasText: '2' }).waitFor(); await btn(amy, 'Remove Obi Slugger from queue').click(); await btn(amy, 'My queue (2)').waitFor(); await shot(amy, '07b-queue');
+    await btn(amy, 'Queue (3)').click(); await btn(amy, 'Move Eli Fencer up').click(); await amy.locator('.prow', { hasText: 'Eli' }).locator('.rk', { hasText: '2' }).waitFor(); await btn(amy, 'Remove Obi Slugger from queue').click(); await btn(amy, 'Queue (2)').waitFor(); await shot(amy, '07b-queue');
     step = 'a star tapped the instant the page opens keeps the saved queue';
     await amy.addInitScript(() => { if (!sessionStorage.fastTap) return; const o = new MutationObserver(() => { const s = document.querySelector('.star:not(:disabled)'); if (s) { o.disconnect(); delete sessionStorage.fastTap; s.click(); } }); o.observe(document, { childList: true, subtree: true, attributes: true }); });
-    await amy.evaluate(() => { sessionStorage.fastTap = 1; }); await amy.reload(); await btn(amy, 'My queue (3)').click(); await amy.waitForTimeout(800); await btn(amy, 'Remove Ace Hammer from queue').click(); await btn(amy, 'My queue (2)').waitFor();
+    await amy.evaluate(() => { sessionStorage.fastTap = 1; }); await amy.reload(); await btn(amy, 'Queue (3)').click(); await amy.waitForTimeout(800); await btn(amy, 'Remove Ace Hammer from queue').click(); await btn(amy, 'Queue (2)').waitFor();
     await boss.goto(base + 'draft'); await btn(boss, 'Start the draft').click(); await btn(boss, 'Start').click();
     await boss.getByText('You’re on the clock').waitFor(); await shot(boss, '07-draft-up');
     const pick = async (p, name) => { await p.getByPlaceholder('Search players or teams').fill(name.split(' ')[1].replace('ñ', 'n')); await btn(p, `Draft ${name}`).click(); await p.getByRole('button', { name: /^Draft for/ }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); };
@@ -120,7 +120,7 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     await boss.waitForTimeout(300); assert.equal(await pts(boss, 'Team 1'), moved, 'dropped frozen, added from zero');
     await boss.goto(base + 'team'); await boss.getByText(/dropped/).first().waitFor(); await shot(boss, '12-team');
     { const hrs = await boss.locator('ul.list').first().locator('.who b').allInnerTexts(); assert.equal(hrs[0], 'Ace Hammer', 'first pick stays first'); assert.equal(hrs.at(-1), 'Hank Yardley', 'new player is last: ' + hrs); }
-    await boss.goto(base + 'commish'); await btn(boss, 'Moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet.').waitFor();
+    await boss.goto(base + 'commish'); await btn(boss, 'Moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet').waitFor();
     await boss.goto(base + 'standings'); assert.equal(await pts(boss, 'Team 1'), expect, 'undo restores');
 
     step = 'scoring change'; await boss.goto(base + 'commish'); await boss.getByLabel('Points per HR').fill('2'); await boss.getByLabel('1st', { exact: true }).check(); await boss.getByLabel('2nd', { exact: true }).uncheck(); await boss.getByLabel('3rd (last)').scrollIntoViewIfNeeded(); await shot(boss, '20-places'); await btn(boss, 'Save settings').click(); await btn(boss, 'Save changes').click(); await boss.locator('dialog').waitFor({ state: 'detached' });

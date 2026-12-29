@@ -109,8 +109,8 @@ export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', draft
   return <div class="picker">
     <input class="search" type="search" placeholder="Search players or teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     {drafting && <label class="check"><input type="checkbox" checked={rookies} onChange={(e) => setRookies(e.target.checked)} />Rookies and part-timers only</label>}
-    <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span style={{ minWidth: 40 }} />}{onPick && <span style={{ minWidth: 62 }} />}</div>
-    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
+    <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span class="w-star" />}{onPick && <span class="w-act" />}</div>
+    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(', ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
       {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
       {onPick && <Btn kind="mini primary" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>

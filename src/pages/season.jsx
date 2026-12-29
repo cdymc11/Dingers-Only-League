@@ -113,7 +113,7 @@ export function Players({ ctx }) {
     <Seg label="Who" value={scope} onChange={setScope} options={[['league', 'Our league'], ['free', 'Available'], ['mlb', 'All MLB']]} />
     <Seg label="Stat" value={type} onChange={setType} options={[['hr', 'Home runs'], ['hbp', 'Hit by pitch']]} />
     {rows.length ? <div class="card flush"><div class="cols"><span>Player</span><span>30 days</span><span>{scope === 'league' ? 'Pts' : type.toUpperCase()}</span></div><ol class="list">{rows.map((r) => <li key={r.key}><button type="button" class={'prow tap' + (r.spot?.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: r.id, name: r.name, spot: r.spot })}>
-      <span class="rk">{r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(' · ')}</small></span><span class="num">{r.month}</span><Tiles small n={r.n} /></button></li>)}</ol></div>
+      <span class="rk">{r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(', ')}</small></span><span class="num">{r.month}</span><Tiles small n={r.n} /></button></li>)}</ol></div>
       : any ? <Empty title="No players found">Check the spelling, or try just a last name.</Empty>
       : <Empty title={scope === 'league' ? 'Nobody drafted yet' : 'No games yet'}>{scope === 'league' ? 'Players show up here once the draft starts.' : 'Leaders show up after Opening Day.'}</Empty>}
   </section>);
@@ -121,7 +121,7 @@ export function Players({ ctx }) {
 
 export function Recent({ ctx }) {
   const { stats, settings, teams, spots, today, games, league } = ctx;
-  const top = <Top title="Scores" sub={ctx.live ? <span class="live">Games in progress</span> : league.name} />;
+  const top = <Top title="Scores" back={ctx.drafting} sub={ctx.live ? <span class="live">Games in progress</span> : league.name} />;
   const past = stats && today > stats.seasonEnd;
   const [span, setSpan] = useState('today');
   if (!stats) return <Shell ctx={ctx} top={top}><Loading text="Loading recent games" /></Shell>;
@@ -155,7 +155,7 @@ export function TeamPage({ ctx, arg, sub }) {
   const row = standings(teams, spots, stats, settings).find((r) => r.team.id === team.id), range = last30(stats, today);
   const mine = rosterOrder(spots.filter((s) => s.teamId === team.id), moves).map((s) => ({ ...s, pts: spotPoints(s, stats, settings), month: spotPoints(s, stats, settings, range) }));
   const group = (type, label) => { const l = mine.filter((s) => s.type === type); const openSlots = settings[type + 'Slots'] - l.filter((s) => !s.droppedOn).length;
-    return (l.length > 0 || openSlots > 0) && <Card title={label}>{l.length > 0 && <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span></div>}<ul class="list roster">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(' '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(' · ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /></button></li>)}
+    return (l.length > 0 || openSlots > 0) && <Card title={label}>{l.length > 0 && <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span></div>}<ul class="list roster">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(', '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(', ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /></button></li>)}
       {openSlots > 0 && <li class="prow open">{plural(openSlots, 'open spot')}</li>}</ul></Card>; };
   const used = moves.filter((m) => m.teamId === team.id).length, left = Math.max(0, settings.maxMoves - used), closed = settings.moveDeadline && today > settings.moveDeadline;
   const view = ['stats', 'moves'].includes(sub) ? sub : 'roster', canEdit = team.id === myTeam?.id || isCommish;

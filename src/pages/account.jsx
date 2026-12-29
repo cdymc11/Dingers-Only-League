@@ -62,8 +62,8 @@ export function Join({ code }) {
 export function Home({ user, leagues }) {
   const [sheet, setSheet] = useState(null);
   return <><Logo /><main class="page">
-    <div class="head"><h2>Your leagues</h2><button type="button" class="link" onClick={() => go('/account')}>{user.name || 'Account'}</button></div>
-    {leagues.length ? <ul class="list card flush">{leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" onClick={() => go(`/l/${l.id}/overview`)}><b>{l.name}</b><span aria-hidden="true">›</span></button></li>)}</ul>
+    <div class="head"><h2>Your leagues</h2><button type="button" class="link" onClick={() => go('/account')}>Account</button></div>
+    {leagues.length ? <ul class="list card flush">{leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" onClick={() => go(`/l/${l.id}/overview`)}><b>{l.name}</b><span class="go" aria-hidden="true">›</span></button></li>)}</ul>
       : <div class="card"><h3>No leagues yet</h3><p>Start one and invite your friends, or join with a code from your commissioner.</p></div>}
     <div class="row-btns"><Btn kind="primary" onClick={() => setSheet('new')}>Start a league</Btn><Btn onClick={() => setSheet('join')}>Join with a code</Btn></div>
     {sheet === 'new' && <NewLeague onClose={() => setSheet(null)} />}
@@ -101,7 +101,7 @@ export function Account({ user, leagues, onRename }) {
       <Field label="Your name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <p class="muted">Signed in as {user.email}. Your league can’t see your email.</p>
       <button class="btn primary" disabled={busy || !name.trim() || name.trim() === user.name}>Save name</button></form>
-    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span aria-hidden="true">›</span></a></li></ul>
+    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span class="go" aria-hidden="true">›</span></a></li></ul>
     <div class="card"><Btn kind="wide" onClick={() => { go('/'); db.logOut(); }}>Sign out</Btn><Btn kind="wide quiet-danger" onClick={() => setDel(true)}>Delete my account</Btn></div>
     {del && <Sheet title="Delete your account?" onClose={() => setDel(false)}><form onSubmit={(e) => { e.preventDefault(); run(() => db.deleteAccount(pw, ids), 'Account deleted'); }}>
       <p>This removes you from every league and can’t be undone. Your teams stay so someone else can take over.</p>

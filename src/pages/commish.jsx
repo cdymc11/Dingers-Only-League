@@ -6,10 +6,13 @@ import { MoveLog } from './more.jsx';
 
 export function Commish({ ctx, arg, sub }) {
   const [tab, setTab] = useState(arg === 'moves' ? 'moves' : 'settings');
-  const wrap = (x) => <Shell ctx={ctx} top={<Top title="Commissioner" sub={ctx.league.name} back />}>{x}</Shell>;
+  const wrap = (x, tabs) => <Shell ctx={ctx} tabs={tabs} top={<Top title="Commissioner" sub={ctx.league.name} back />}>{x}</Shell>;
   if (!ctx.isCommish) return wrap(<Empty title="Commissioner only">Ask your commissioner to make league changes.</Empty>);
-  const Tab = { settings: Settings, teams: Teams, moves: Moves, league: Danger }[tab];
-  return wrap(<section><Seg label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Moves'], ['league', 'League']]} /><Tab ctx={ctx} teamId={sub} /></section>);
+  return wrap(<>
+    {/* Settings stays loaded, so half-typed changes survive a look at another tab. */}
+    <section hidden={tab !== 'settings'}><Settings ctx={ctx} /></section>
+    {tab !== 'settings' && <section>{tab === 'teams' ? <Teams ctx={ctx} /> : tab === 'moves' ? <Moves ctx={ctx} teamId={sub} /> : <Danger ctx={ctx} />}</section>}
+  </>, <Seg under label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Moves'], ['league', 'League']]} />);
 }
 
 function Settings({ ctx }) {
@@ -47,7 +50,7 @@ function Teams({ ctx }) {
   const [open, setOpen] = useState(null);
   const [busy, run] = useSave();
   const running = ['active', 'paused'].includes(ctx.draft?.status);
-  return <><p class="muted">Tap a team to change its owner, players or score.</p><ul class="list card flush">{ctx.teams.map((t) => <li key={t.id}><button type="button" class="prow tap" onClick={() => setOpen(t.id)}><Badge team={t} /><span class="who"><b>{t.name}</b><small>{t.owner || 'No owner yet'}</small></span><span aria-hidden="true">›</span></button></li>)}</ul>
+  return <><p class="muted">Tap a team to change its owner, players or score.</p><ul class="list card flush">{ctx.teams.map((t) => <li key={t.id}><button type="button" class="prow tap" onClick={() => setOpen(t.id)}><Badge team={t} /><span class="who"><b>{t.name}</b><small>{t.owner || 'No owner yet'}</small></span><span class="go" aria-hidden="true">›</span></button></li>)}</ul>
     <Btn kind="wide" busy={busy} disabled={ctx.teams.length >= 20 || running} onClick={() => run(() => db.addTeam(ctx.id, ctx.teams), 'Team added')}>Add a team</Btn>
     {open && ctx.teamOf[open] && <EditTeam ctx={ctx} team={ctx.teamOf[open]} locked={running} onClose={() => setOpen(null)} />}</>;
 }
@@ -67,9 +70,9 @@ function EditTeam({ ctx, team, locked, onClose }) {
       <Field label="Team name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <div class="two"><Field label="Score adjustment"><input type="number" step="0.25" value={adj} onInput={(e) => setAdj(e.target.value)} /></Field><Field label="Reason"><input maxLength={60} value={note} onInput={(e) => setNote(e.target.value)} /></Field></div>
       <p class="muted">Adds to or subtracts from the team’s total. Everyone can see it.</p><button class="btn primary" disabled={busy || !name.trim()}>Save team</button></form>
-    <Field label="Owner"><select value={team.ownerUid || ''} disabled={busy} onChange={(e) => { const m = ctx.members.find((x) => x.id === e.target.value); run(() => db.assignTeam(ctx.id, ctx.teams, team, m), 'Owner changed'); }}><option value="">No owner</option>{ctx.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.teamId && m.teamId !== team.id ? ` (has ${ctx.teamOf[m.teamId]?.name})` : ''}</option>)}</select></Field>
+    <Field label="Owner" hint="Saves as soon as you choose."><select value={team.ownerUid || ''} disabled={busy} onChange={(e) => { const m = ctx.members.find((x) => x.id === e.target.value); run(() => db.assignTeam(ctx.id, ctx.teams, team, m), 'Owner changed'); }}><option value="">No owner</option>{ctx.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.teamId && m.teamId !== team.id ? ` (has ${ctx.teamOf[m.teamId]?.name})` : ''}</option>)}</select></Field>
     <h3 class="sub">Players</h3>{locked ? <p class="muted">Rosters are locked while the draft is running. Use Undo in the draft instead.</p> : <>
-      <ul class="list">{mine.map((s) => <li key={s.id} class={'prow' + (s.droppedOn ? ' dropped' : '')}><div class="who"><b>{s.name}</b><small>{s.type.toUpperCase()}{s.droppedOn && ` · dropped ${shortDate(s.droppedOn)}`}</small></div>{!s.droppedOn && !s.addedOn && <Btn kind="mini" aria-label={`Delete ${s.name}`} onClick={() => setAsk({ title: `Delete ${s.name}?`, action: 'Delete', text: `This erases every point ${s.name} earned for ${team.name}. To keep the points and swap in someone new, use Moves.`, onYes: () => db.rosterRemove(ctx.id, s.id) })}>Delete</Btn>}</li>)}</ul>
+      <ul class="list">{mine.map((s) => <li key={s.id} class={'prow' + (s.droppedOn ? ' dropped' : '')}><div class="who"><b>{s.name}</b><small>{s.type.toUpperCase()}{s.droppedOn && `, dropped ${shortDate(s.droppedOn)}`}</small></div>{!s.droppedOn && !s.addedOn && <Btn kind="mini" aria-label={`Delete ${s.name}`} onClick={() => setAsk({ title: `Delete ${s.name}?`, action: 'Delete', text: `This erases every point ${s.name} earned for ${team.name}. To keep the points and swap in someone new, use Moves.`, onYes: () => db.rosterRemove(ctx.id, s.id) })}>Delete</Btn>}</li>)}</ul>
       <div class="row-btns"><Btn onClick={() => setAdd('hr')}>Add HR player</Btn><Btn onClick={() => setAdd('hbp')}>Add HBP player</Btn></div>
       <Btn kind="wide quiet-danger" disabled={ctx.teams.length <= 2} onClick={() => setAsk({ title: `Delete ${team.name}?`, action: 'Delete team', text: 'This deletes the team, its players and its moves. It can’t be undone.', onYes: async () => { await db.removeTeam(ctx.id, team, ctx.spots, ctx.moves); onClose(); } })}>Delete this team</Btn></>}
   </Sheet>;

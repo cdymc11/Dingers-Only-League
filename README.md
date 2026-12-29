@@ -23,6 +23,19 @@ Leagues made with the old version won't open in this one.
   secret needs the "Cloud Datastore User" role.
 - Donation link: set `DONATE_URL` in `src/config.js`.
 
+## Design system
+
+Everything lives at the top of `src/styles.css`, and `tests/design.test.mjs` fails if something strays from it.
+
+- **Spacing:** 4, 8, 12, 16, 24, 32 (`--s1` to `--s6`). Nothing in between.
+- **Two left edges:** the page (`--gutter`, 16) and the inside of a card (`--pad`, 12 more). Titles, cards, buttons and loose text share the first.
+- **Outlines:** `--edge` means you can tap it or type in it. `--line` only separates. Corners are `--r`, round buttons are `--r-pill`.
+- **Shape says what a control does:** underlined tabs change the page, the joined switch filters what's on it, round buttons do something.
+  One navy button per screen: the main thing to do there.
+- **Red** means now, or a permanent delete. Buttons repeated down a list stay plain, and the confirmation is red.
+- **Sizes:** at least 44 high for anything you tap, 56 for a list row. Rows and column headings use the same gaps, so they line up.
+- **Details** under a name are separated by commas. A menu item and the page it opens have the same name.
+
 ## Commands
 
     npm install

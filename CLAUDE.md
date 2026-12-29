@@ -39,3 +39,5 @@ See README.md for the layout and commands.
 - Distances and splits live in `<season>-detail.json`, apart from the scores, and load only on screens that show them (`useDetail`). The
   app must work without that file. Scores never read it.
 - The owner decided against draft steals and busts.
+- Before touching layout, read "Design system" in README.md. Use its spacing, outline and corner tokens; `tests/design.test.mjs` checks.
+  Typography and icon changes need the owner's OK first.
