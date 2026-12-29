@@ -22,7 +22,7 @@ export function splits(row, type) {
   if (!row) return null;
   const pick = (code) => { const [pa, ab, hr, hbp] = row[code] || [0, 0, 0, 0], n = type === 'hr' ? hr : hbp, tries = type === 'hr' ? ab : pa; return { n, tries, every: n ? Math.round((tries / n) * 10) / 10 : null }; };
   const [h, a, vl, vr] = ['h', 'a', 'vl', 'vr'].map(pick), n = h.n + a.n, tries = h.tries + a.tries;
-  return { h, a, vl, vr, n, every: n ? Math.round((tries / n) * 10) / 10 : null };
+  return { h, a, vl, vr, n, tries, every: n ? Math.round((tries / n) * 10) / 10 : null };
 }
 
 // Longest home runs, farthest first. With `spots`, only ones that counted for a team.
@@ -33,3 +33,36 @@ export function longest(detail, settings, spots, limit = 50) {
   else for (const id of Object.keys(detail?.hr || {})) add(id, null, () => true);
   return rows.sort((a, b) => b.feet - a.feet || (b.mph || 0) - (a.mph || 0) || (a.day < b.day ? -1 : 1)).slice(0, limit);
 }
+
+// Ways to sort the player list, using the same numbers as the player card.
+// `head` is the column heading. `low` means fewer is better. `detail` means it needs the separate detail file.
+export function sorts(type, stats, today) {
+  const T = type.toUpperCase(), year = stats.season;
+  return [
+    { key: 'month', name: 'Last 30 days', head: '30 days', group: 'This season' },
+    form([], type, stats, today).pace !== null && { key: 'pace', name: 'On pace for', head: 'Pace', group: 'This season' },
+    { key: 'every', name: type === 'hr' ? 'At-bats per HR' : 'Trips per HBP', head: type === 'hr' ? 'AB per HR' : 'Per HBP', group: 'This season', low: true, detail: true },
+    { key: 'last', name: `Most recent ${T}`, head: `Last ${T}`, group: 'This season' },
+    { key: 'multi', name: 'Two or more in a day', head: '2+ days', group: 'This season' },
+    type === 'hr' && { key: 'far', name: 'Longest HR', head: 'Feet', group: 'This season', detail: true },
+    { key: 'h', name: 'At home', head: 'Home', group: 'Where they come from', detail: true },
+    { key: 'a', name: 'Away', head: 'Away', group: 'Where they come from', detail: true },
+    { key: 'vl', name: 'Off lefties', head: 'Lefties', group: 'Where they come from', detail: true },
+    { key: 'vr', name: 'Off righties', head: 'Righties', group: 'Where they come from', detail: true },
+    { key: 'proj', name: 'Preseason projection', head: 'Proj', group: 'Before this season' },
+    { key: 'prior', name: 'Last season', head: `${year - 1}`, group: 'Before this season' },
+  ].filter(Boolean);
+}
+
+// One player's number for a sort, or null when there isn't one. `last` is a date.
+export function sortValue(key, id, type, stats, detail, today) {
+  const i = type === 'hr' ? 0 : 1, events = stats.events[id];
+  if (key === 'proj' || key === 'prior') return stats[key]?.[id]?.[i] ?? null;
+  if (key === 'far') return Math.max(0, ...(detail?.hr?.[id] || []).map((h) => h[1] || 0)) || null;
+  if (key === 'pace' || key === 'last' || key === 'multi') return form(events, type, stats, today)[key];
+  const cut = splits(detail?.splits?.[id], type);
+  return key === 'every' ? cut?.every ?? null : cut?.[key].n ?? null;
+}
+
+// Someone who homers in his only at-bat shouldn't lead the majors, so rates need about one try for each day of the season.
+export const enoughTries = (stats, today) => Math.max(1, daysBetween(stats.seasonStart, lastDayOf(stats, today)) + 1);

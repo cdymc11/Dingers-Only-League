@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { LOGOS, LOGO_KEYS, logoColor, logoOf } from '../lib/logos.js';
-import { form, longest, splits } from '../lib/insights.js';
+import { enoughTries, form, longest, sortValue, sorts, splits } from '../lib/insights.js';
 import { useDetail } from '../stats.js';
 import { addDays, byMonth, countBetween, last30, latest, losingText, ordinal, projected, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
 import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
@@ -109,24 +109,37 @@ const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 export function Players({ ctx }) {
   const [type, setType] = useState('hr');
   const [scope, setScope] = useState('league');
+  const [pick, setPick] = useState('total');
   const [q, setQ] = useState('');
-  const { stats, spots, settings, teamOf } = ctx;
+  const { stats, spots, settings, teamOf, today } = ctx;
+  const detail = useDetail(stats);
   const wrap = (x) => <Shell ctx={ctx} top={<Top mine title="Players" sub={ctx.league.name} />} tabs={<PlayerTabs ctx={ctx} on="players" />}>{x}</Shell>;
   if (!stats) return wrap(<Loading text="Loading players" />);
-  const i = type === 'hr' ? 1 : 2, holder = new Map(spots.filter((s) => !s.droppedOn).map((s) => [s.playerId, s])), range = last30(stats, ctx.today), words = flat(q).split(/\s+/).filter(Boolean);
+  const ours = scope === 'league', T = type.toUpperCase(), i = type === 'hr' ? 1 : 2, range = last30(stats, today), words = flat(q).split(/\s+/).filter(Boolean);
+  const holder = new Map(spots.filter((s) => !s.droppedOn).map((s) => [s.playerId, s]));
+  const ways = sorts(type, stats, today), way = ways.find((w) => w.key === pick), sort = way ? pick : 'total', min = !ours && sort === 'every' ? enoughTries(stats, today) : 0;
   let rows;
-  if (scope === 'league') rows = spots.filter((s) => s.type === type).map((s) => ({ key: s.id, id: s.playerId, name: s.name, spot: s, team: { name: s.name }, fantasy: teamOf[s.teamId], n: spotPoints(s, stats, settings), month: spotPoints(s, stats, settings, range) }));
-  else rows = Object.entries(stats.events).map(([id, ev]) => { const s = holder.get(Number(id)), name = stats.players[id]?.[0] || s?.name || 'Unknown player'; return { key: id, id: Number(id), name, team: { name }, fantasy: s && teamOf[s.teamId], n: ev.reduce((a, e) => a + e[i], 0), month: countBetween(stats, id, range.since, null, range.through)[type] }; }).filter((r) => r.n && (scope === 'mlb' || !r.fantasy));
-  const any = rows.length;
-  rows = rank(rows, 'n').filter((r) => words.every((w) => flat(`${r.name} ${stats.players[r.id]?.[1] || ''}`).includes(w))).slice(0, 100);
+  if (ours) rows = spots.filter((s) => s.type === type).map((s) => ({ key: s.id, id: s.playerId, name: s.name, spot: s, fantasy: teamOf[s.teamId], total: spotPoints(s, stats, settings), month: spotPoints(s, stats, settings, range) }));
+  else rows = Object.keys({ ...stats.events, ...(way && stats[sort]) }).map((id) => { const s = holder.get(Number(id)); return { key: id, id: Number(id), name: stats.players[id]?.[0] || s?.name || 'Unknown player', fantasy: s && teamOf[s.teamId], total: (stats.events[id] || []).reduce((a, e) => a + e[i], 0), month: countBetween(stats, id, range.since, null, range.through)[type] }; }).filter((r) => scope === 'mlb' || !r.fantasy);
+  rows = rows.map((r) => { const v = r[sort] ?? sortValue(sort, r.id, type, stats, detail, today); return { ...r, v, team: { name: r.name }, by: v === null ? -Infinity : sort === 'last' ? Date.parse(v) : way?.low ? -v : v }; });
+  if (!ours) rows = rows.filter((r) => r.v && (!min || splits(detail?.splits?.[r.id], type)?.tries >= min));
+  const any = rows.length, count = ours ? 'Pts' : T;
+  rows = rank(rows, 'by').filter((r) => words.every((w) => flat(`${r.name} ${stats.players[r.id]?.[1] || ''}`).includes(w))).slice(0, 100);
+  const note = [sort === 'every' && `${type === 'hr' ? 'At-bats for each home run' : 'Trips to the plate for each hit by pitch'}, so lower is better.`, min > 1 && `Needs at least ${min} ${type === 'hr' ? 'at-bats' : 'trips'}.`, sort === 'pace' && 'Full-season total at the current rate.', sort === 'proj' && 'Assumes rookies play regularly.',
+    ours && way && !['month', 'proj', 'prior'].includes(sort) && 'Counts the whole season, not only days on the team.'].filter(Boolean).join(' ');
   return wrap(<section>
     <input class="search" type="search" placeholder="Search players or MLB teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     <Seg label="Who" value={scope} onChange={setScope} options={[['league', 'Our league'], ['free', 'Available'], ['mlb', 'All MLB']]} />
-    <Seg label="Stat" value={type} onChange={setType} options={[['hr', 'Home runs'], ['hbp', 'Hit by pitch']]} />
-    {rows.length ? <div class="card flush"><div class="cols"><span>Player</span><span>30 days</span><span>{scope === 'league' ? 'Pts' : type.toUpperCase()}</span><span class="go-gap" /></div><ol class="list">{rows.map((r) => <li key={r.key}><button type="button" class={'prow tap' + (r.spot?.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: r.id, name: r.name, spot: r.spot })}>
-      <span class="rk">{r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(', ')}</small></span><span class="num">{r.month}</span><Tiles small n={r.n} /><Icon name="go" /></button></li>)}</ol></div>
+    <div class="bar"><Seg label="Stat" value={type} onChange={setType} options={[['hr', 'HR'], ['hbp', 'HBP']]} />
+      <label class="sort"><span>Sort by</span><select value={sort} onChange={(e) => setPick(e.target.value)}><option value="total">{ours ? 'Points' : type === 'hr' ? 'Home runs' : 'Hit by pitch'}</option>
+        {[...new Set(ways.map((w) => w.group))].map((g) => <optgroup key={g} label={g}>{ways.filter((w) => w.group === g).map((w) => <option key={w.key} value={w.key}>{w.name}</option>)}</optgroup>)}</select></label></div>
+    {note && <p class="muted">{note}</p>}
+    {way?.detail && detail === null ? <Loading text="Loading player details" />
+      : rows.length ? <div class={way ? 'card flush sorted' : 'card flush'}><div class="cols"><span>Player</span><span>{way ? count : '30 days'}</span><span>{way ? way.head : count}</span><span class="go-gap" /></div><ol class="list">{rows.map((r) => <li key={r.key}><button type="button" class={'prow tap' + (r.spot?.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: r.id, name: r.name, spot: r.spot })}>
+        <span class="rk">{r.v === null ? '' : r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(', ')}</small></span><span class="num">{way ? r.total : r.month}</span><Tiles small n={r.v === null ? '–' : sort === 'last' ? shortDate(r.v) : sort === 'every' ? r.v.toFixed(1) : r.v} /><Icon name="go" /></button></li>)}</ol></div>
       : any ? <Empty title="No players found">Check the spelling, or try just a last name.</Empty>
-      : <Empty title={scope === 'league' ? 'Nobody drafted yet' : 'No games yet'}>{scope === 'league' ? 'Players show up here once the draft starts.' : 'Leaders show up after Opening Day.'}</Empty>}
+      : ours ? <Empty title="Nobody drafted yet">Players show up here once the draft starts.</Empty>
+      : <Empty title="Nothing to rank yet">{sort === 'total' ? 'Leaders show up after Opening Day. Until then, try sorting by last season.' : 'Try another way to sort, or check back after more games.'}</Empty>}
   </section>);
 }
 

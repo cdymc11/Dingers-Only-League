@@ -4,7 +4,7 @@ import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standing
 import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
-import { form, longest, splits } from '../src/lib/insights.js';
+import { enoughTries, form, longest, sorts, sortValue, splits } from '../src/lib/insights.js';
 import { applyDay, applyHomers, homersFromPlays, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
 
 const S = { ...DEFAULT_SETTINGS };
@@ -168,4 +168,18 @@ test('home run details: read from plays, corrected by day, and longest only coun
   assert.deepEqual(longest(d, S, [spot(1, 'a', 'hr', { droppedOn: '2027-06-10' })]).map((x) => x.feet), [400]);
   d = applyHomers(d, { day: '2027-06-10', games: [1], homers: { 1: [['2027-06-10', 455, 101, '', '', 1]] } });
   assert.deepEqual(d.hr[1].map((h) => h[1]), [400, 455]);
+});
+
+test('player sorts match the player card', () => {
+  const st = { season: 2027, seasonStart: '2027-04-01', seasonEnd: '2027-09-30', events: { 1: [['2027-04-05', 2, 0], ['2027-05-10', 1, 1]] }, prior: { 1: [40, 3], 2: [22, 1] }, proj: { 1: [35, 2] } };
+  const det = { hr: { 1: [['2027-04-05', 401], ['2027-04-05', 455], ['2027-05-10', null]] }, splits: { 1: { h: [30, 20, 2, 0], a: [20, 10, 1, 1], vl: [10, 6, 0, 0], vr: [40, 24, 3, 1] } } };
+  const v = (key, id = 1, type = 'hr') => sortValue(key, id, type, st, det, '2027-05-30');
+  assert.deepEqual(['every', 'last', 'multi', 'far', 'h', 'a', 'vl', 'vr', 'proj', 'prior'].map((k) => v(k)), [10, '2027-05-10', 1, 455, 2, 1, 0, 3, 35, 40]);
+  assert.equal(v('pace'), form(st.events[1], 'hr', st, '2027-05-30').pace);
+  assert.deepEqual([v('every', 1, 'hbp'), v('prior', 2), v('proj', 2), v('every', 2), v('far', 2), v('last', 2), v('h', 2)], [50, 22, null, null, null, null, null], 'blank, not zero, when unknown');
+  const keys = (t, d) => sorts(t, st, d).map((w) => w.key);
+  assert(keys('hr', '2027-05-30').includes('pace') && !keys('hr', '2027-04-03').includes('pace') && !keys('hr', '2027-12-01').includes('pace'), 'pace only midseason');
+  assert(!keys('hbp', '2027-05-30').includes('far'));
+  assert.deepEqual([splits(det.splits[1], 'hr').tries, splits(det.splits[1], 'hbp').tries], [30, 50]);
+  assert.deepEqual([enoughTries(st, '2027-04-10'), enoughTries(st, '2027-12-01')], [10, 183]);
 });

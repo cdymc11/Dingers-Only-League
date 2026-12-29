@@ -85,7 +85,9 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 
 /* Every list row and table row shares one shape, so columns line up under their headings. */
 .prow, .board button, .nav-row, .recent-row { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--row); padding: var(--s2) var(--pad); text-align: left; }
+.sort { flex: 1; display: flex; align-items: center; gap: var(--s2); min-width: 0; } .sort span { flex: none; font-size: var(--t6); font-weight: 600; } .sort select { flex: 1; text-overflow: ellipsis; } .bar > .seg { flex: none; } .bar > .seg button { min-width: 56px; }
 .cols { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--pad); background: var(--tint); border-block: 1px solid var(--line); color: var(--dim); font-size: var(--t7); font-weight: 600; } .cols > span:first-child, .board .cols > span:nth-child(2) { flex: 1; } .cols > span:not(:first-child) { min-width: 42px; text-align: right; white-space: nowrap; } .card.flush > .cols:first-child, .board > .cols:first-child { border-top: 0; }
+.sorted .tiles.small, .sorted .cols > span:nth-child(3) { min-width: 64px; }
 .board .cols .rk { flex: none; text-align: center; } .board .cols > span:nth-child(2) { text-align: left; }
 .list li + li, .board li + li:not(:nth-child(2)) { border-top: 1px solid var(--line); } .dropped { opacity: .72; } .dropped b { text-decoration: line-through; } .dropped .tiles { text-decoration: none; } .prow.open { color: var(--dim); }
 .board { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; } .card .board { border: 0; border-radius: 0; } .card .board > .cols { border-top: 1px solid var(--line); }
@@ -121,4 +123,4 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 @media (min-width: 700px) { .sheet { margin: auto; border-radius: var(--r-sheet); } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; } }
 /* Small phones: tighten the tables so names don't split mid-word. */
-@media (max-width: 365px) { .board .num, .prow .num, .cols > span:not(:first-child) { min-width: 32px; } .tiles.small { min-width: 34px; } .board .emblem { width: 30px; height: 30px; } .board.tight :is(.num + .num, .cols > span:nth-child(4)) { display: none; } .seg button { padding-inline: var(--s1); } .top h1 { font-size: var(--t4); } .picker .face, .queue .face { display: none; } }
+@media (max-width: 365px) { .board .num, .prow .num, .cols > span:not(:first-child) { min-width: 32px; } .tiles.small { min-width: 34px; } .board .emblem { width: 30px; height: 30px; } .board.tight :is(.num + .num, .cols > span:nth-child(4)) { display: none; } .seg button { padding-inline: var(--s1); } .top h1 { font-size: var(--t4); } .picker .face, .queue .face, .sorted .face { display: none; } .sort span { position: absolute; clip-path: inset(50%); } }
