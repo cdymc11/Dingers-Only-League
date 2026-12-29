@@ -62,3 +62,25 @@ export function useStats(season) {
   }, [season]);
   return state;
 }
+
+// How each homer was hit, plus splits. A separate file, loaded only by screens that show it.
+// null while loading, false if it isn't there (such as before the season).
+const details = {};
+export function useDetail(stats) {
+  const season = stats?.lastDay ? stats.season : null;
+  const [detail, setDetail] = useState(details[season]?.data ?? null);
+  useEffect(() => {
+    if (!season) { setDetail(false); return; }
+    let dead = false;
+    const had = details[season];
+    if (!had || Date.now() - had.at > 30 * 60e3) {
+      const load = fetch(`${STATS_URL}/${season}-detail.json`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); });
+      const entry = details[season] = { at: Date.now(), data: had?.data, load };
+      // Keep showing the last good copy if a refresh fails, and try again next time.
+      entry.load = load.then((d) => (entry.data = d), () => { delete details[season]; return had?.data || false; });
+    }
+    details[season].load.then((d) => !dead && setDetail(d));
+    return () => { dead = true; };
+  }, [season]);
+  return detail;
+}

@@ -10,18 +10,20 @@ const names = ['Ace Hammer', 'Beau Longball', 'Cruz Moonshot', 'Dex Upperdeck', 
 const stats = { season: 2027, updated: new Date().toISOString(), seasonStart: iso(-20), seasonEnd: iso(150), lastDay: iso(-1), players: {}, prior: {}, events: {}, proj: {} };
 names.forEach((n, i) => { const id = 100 + i; stats.players[id] = [n, ['NYY', 'BOS', 'LAD', 'SEA'][i % 4], 'OF']; stats.prior[id] = [40 - i * 2, i]; stats.proj[id] = i === 14 ? [15, 3, 0.4] : [38 - i * 2, i];
   stats.events[id] = Array.from({ length: 20 }, (_, d) => [iso(d - 20), (d + i) % (3 + (i % 4)) ? 0 : 1, (d + i) % 9 ? 0 : 1]).filter((e) => e[1] || e[2]); });
+const detail = { season: 2027, splits: { 100: { h: [50, 45, 5, 1], a: [40, 35, 2, 2], vl: [30, 25, 0, 0], vr: [60, 55, 7, 3] } }, hr: { 100: stats.events[100].filter((e) => e[1]).map(([d], i) => [d, 390 + i * 10, 104, 'Slider', 'Test Pitcher', 3]), 101: [[iso(-19), null, null, '', '', null]] } };
 const team = (a, s) => ({ team: { abbreviation: a }, score: s });
 
 (async () => {
   const srv = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort', '--host', '127.0.0.1'], { detached: true, stdio: 'ignore' });
   const browser = await chromium.launch();
   const errs = [];
-  let step = 'start', pages = [];
+  let step = 'start', pages = [], noDetail = false;
   try {
     await new Promise((r) => setTimeout(r, 1500));
     const person = async (who) => {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
       await c.route('**/2027.json', (r) => r.fulfill({ json: stats }));
+      await c.route('**/2027-detail.json', (r) => (noDetail ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ json: detail })));
       await c.route('https://statsapi.mlb.com/**', (r) => { const u = r.request().url();
         if (u.includes('boxscore')) return r.fulfill({ json: { teams: { away: { players: { a: { person: { id: 100 }, stats: { batting: { homeRuns: 2, hitByPitch: 0 } } } } }, home: {} } } });
         const live = u.includes(today);
@@ -136,7 +138,10 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     await amy.goto(base + 'team'); await amy.getByRole('link', { name: 'Stats' }).click(); await amy.getByText('Points by month').waitFor(); await shot(amy, '14-team-stats'); await amy.goto(base + 'standings'); await btn(amy, 'Last 30 days').click(); await amy.getByText('This doesn’t decide').waitFor(); await shot(amy, '14-month');
     assert.equal(await amy.getByText('Commissioner', { exact: true }).count(), 0, 'no commissioner link for members');
     await amy.goto(base + 'commish'); await amy.getByText('Commissioner only').waitFor();
-    await amy.goto(base + 'players'); await amy.getByRole('button', { name: /Ace Hammer/ }).click(); await amy.getByText('Every HR and HBP').waitFor(); await shot(amy, '15-player'); await btn(amy, 'Close').click();
+    await amy.goto(base + 'players'); await amy.getByRole('button', { name: /Ace Hammer/ }).click(); await amy.getByText('Every HR and HBP').waitFor(); await amy.getByText('On pace for').waitFor(); await amy.getByText('1 every 9 at-bats').waitFor(); await amy.getByText('450 ft, 104 mph, slider from Test Pitcher, 3rd inning').waitFor(); await shot(amy, '15-player'); await btn(amy, 'Close').click();
+    step = 'longest and draft value'; await amy.goto(base + 'overview'); await amy.locator(`a[href$="/longest"]`).click(); await amy.getByRole('heading', { name: 'Longest dingers', level: 1 }).waitFor(); await amy.getByText('450').waitFor(); assert.equal(await amy.locator('.list li').count(), 7, 'only measured homers'); await shot(amy, '25-longest'); await btn(amy, 'All MLB').click(); await amy.getByText('NYY,', { exact: false }).first().waitFor();
+    await btn(amy, 'Back').click(); await amy.locator(`a[href$="/value"]`).click(); await amy.getByText('Steal', { exact: true }).first().waitFor(); await shot(amy, '26-steals'); await btn(amy, 'Busts').click(); await amy.waitForTimeout(200); await shot(amy, '27-busts');
+    step = 'extras missing'; noDetail = true; await amy.goto(base + 'players'); await amy.reload(); await amy.getByRole('button', { name: /Ace Hammer/ }).click(); await amy.getByText('On pace for').waitFor(); await amy.waitForTimeout(400); assert.equal(await amy.getByText('Where they come from').count(), 0); await btn(amy, 'Close').click(); await amy.goto(base + 'longest'); await amy.getByText('Nothing measured yet').waitFor(); noDetail = false;
 
     step = 'second league, same account'; await boss.goto('http://127.0.0.1:4173/#/'); await btn(boss, 'Start a league').click(); await boss.getByLabel('League name').fill('Work League'); await btn(boss, 'Create league').click(); await btn(boss, 'Take Team 1').click(); await boss.getByText('Draft day is next').waitFor();
     await boss.goto('http://127.0.0.1:4173/#/'); await boss.getByText('Test Dingers').waitFor(); await boss.getByText('Work League').waitFor(); await shot(boss, '16-home');

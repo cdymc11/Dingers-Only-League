@@ -4,7 +4,8 @@ import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standing
 import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
-import { applyDay, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
+import { draftValue, form, longest, splits } from '../src/lib/insights.js';
+import { applyDay, applyHomers, homersFromPlays, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
 
 const S = { ...DEFAULT_SETTINGS };
 const stats = { seasonStart: '2027-04-01', seasonEnd: '2027-09-28', prior: { 1: [40, 2] }, events: {
@@ -137,4 +138,41 @@ test('logos: enough for the biggest league, saveable, and old emoji still show',
   for (const [k, [name, color]] of Object.entries(LOGOS)) { assert(k.length <= 16 && name); assert.match(color, /^#[0-9a-f]{6}$/); }
   assert.equal(logoOf('🚀'), 'rocket'); assert(LOGOS[logoOf('anything')]);
   assert.equal(freeLogo([{ emblem: 'moon' }, { emblem: 'velo' }]), 'gone');
+});
+
+test('pace, days since and longest wait', () => {
+  const st = { seasonStart: '2027-04-01', seasonEnd: '2027-09-27' }; // 180 days
+  const ev = [['2027-04-10', 1, 0], ['2027-05-10', 2, 0], ['2027-05-12', 0, 1]];
+  assert.deepEqual(form(ev, 'hr', st, '2027-05-30'), { total: 3, over: false, pace: 9, since: 20, last: '2027-05-10', wait: 30, multi: 1 });
+  assert.equal(form(ev, 'hr', st, '2027-04-12').pace, null, 'too early');
+  assert.equal(form(ev, 'hr', st, '2027-07-10').wait, 61, 'a drought still going counts');
+  const done = form(ev, 'hr', st, '2027-12-01');
+  assert.deepEqual([done.over, done.pace, done.since], [true, null, 140]);
+  assert.deepEqual([form([], 'hr', st, '2027-05-30').total, form([], 'hr', st, '2027-05-30').since], [0, null]);
+});
+test('splits: HR rate uses at-bats, HBP rate uses plate appearances', () => {
+  const row = { h: [110, 100, 10, 2], a: [90, 80, 0, 0], vl: [50, 40, 4, 2], vr: [150, 140, 6, 0] };
+  assert.deepEqual(splits(row, 'hr').h, { n: 10, tries: 100, every: 10 });
+  assert.equal(splits(row, 'hr').a.every, null);
+  assert.equal(splits(row, 'hr').every, 18);
+  assert.equal(splits(row, 'hbp').every, 100);
+  assert.equal(splits({ h: [5, 4, 1, 0] }, 'hr').n, 1);
+  assert.equal(splits(undefined, 'hr'), null);
+});
+test('draft value compares each pick with the season that pick should bring', () => {
+  const picks = [spot(1, 'a', 'hr', { pickNo: 0 }), spot(2, 'b', 'hr', { pickNo: 1, droppedOn: '2027-05-02' }), spot(3, 'b', 'hbp', { pickNo: 2 }), spot(4, 'a', 'hr', { addedOn: '2027-06-01' })];
+  const st = { ...stats, lastDay: '2027-08-02' };
+  assert.deepEqual(draftValue(picks, st, S, '2027-08-03').map((v) => [v.spot.playerId, v.pick, v.diff, v.call]), [[2, 2, 5, 'steal'], [3, 3, 0, 'fair'], [1, 1, -5, 'bust']]);
+  assert.deepEqual(draftValue(picks, st, S, '2027-04-10'), [], 'too early');
+  assert.equal(draftValue(picks, st, { ...S, hrPts: 2 }, '2027-08-03')[0].diff, 10);
+});
+test('home run details: read from plays, corrected by day, and longest only counts time on the team', () => {
+  const play = (id, eventType, hitData) => ({ result: { eventType }, about: { inning: 3 }, matchup: { batter: { id }, pitcher: { fullName: 'P' } }, playEvents: [{ details: {} }, { details: { type: { description: 'Slider' } }, hitData }, { details: {} }] });
+  assert.deepEqual(homersFromPlays({ allPlays: [play(1, 'home_run', { totalDistance: 412.4, launchSpeed: 107.6 }), play(2, 'single', {}), play(3, 'home_run', { totalDistance: 17 })] }), [[1, 412, 108, 'Slider', 'P', 3], [3, null, null, 'Slider', 'P', 3]]);
+  let d = { hr: { 1: [['2027-04-01', 400, 100, '', '', 1], ['2027-06-10', 450, 100, '', '', 1]] } };
+  assert.equal(applyHomers(d, { day: '2027-06-10', games: [], homers: {} }), d, 'an empty day changes nothing');
+  assert.equal(longest(d, S, null)[0].feet, 450);
+  assert.deepEqual(longest(d, S, [spot(1, 'a', 'hr', { droppedOn: '2027-06-10' })]).map((x) => x.feet), [400]);
+  d = applyHomers(d, { day: '2027-06-10', games: [1], homers: { 1: [['2027-06-10', 455, 101, '', '', 1]] } });
+  assert.deepEqual(d.hr[1].map((h) => h[1]), [400, 455]);
 });

@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { LOGOS, LOGO_KEYS, logoColor, logoOf } from '../lib/logos.js';
+import { draftValue, form, longest, splits } from '../lib/insights.js';
+import { useDetail } from '../stats.js';
 import { addDays, byMonth, countBetween, last30, latest, losingText, ordinal, projected, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
 import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
 import { MoveLog } from './more.jsx';
@@ -26,7 +28,10 @@ export function Overview({ ctx }) {
   const begin = !spots.length, open = teams.filter((t) => !t.ownerUid).length;
   const top = <Top title={league.name} back={() => go('/')} sub={ctx.live ? <span class="live">Games in progress</span> : `${plural(teams.length, 'team')}, ${league.season} season`} right={<a class="icon" href="#/alerts" aria-label="Notifications"><Icon d={BELL} /></a>} />;
   const wrap = (x) => <Shell ctx={ctx} top={top} tabs={<LeagueTabs ctx={ctx} on="overview" />}>{x}</Shell>;
+  const detail = useDetail(stats);
   if (!stats && !begin) return wrap(<Loading text="Counting dingers" />);
+  const far = longest(detail, settings, spots, 3), value = draftValue(spots, stats, settings, today);
+  const steals = value.filter((v) => v.call === 'steal').slice(0, 2), busts = value.filter((v) => v.call === 'bust').slice(-2);
   const rows = standings(teams, spots, stats, settings), range = last30(stats, today), news = latest(spots, stats, settings, 5);
   const month = (r) => standings([r.team], spots, stats, settings, range)[0].points;
   const [a, b] = rows, ma = b && month(a), mb = b && month(b);
@@ -41,6 +46,8 @@ export function Overview({ ctx }) {
     {news.length > 0 && <Card title="Latest dingers" more="See all" href={`#/l/${id}/recent`}><ul class="list">{news.map((x) => <li key={x.spot.id + x.day}><button type="button" class="prow" onClick={() => ctx.openPlayer({ playerId: x.spot.playerId, name: x.spot.name, spot: x.spot })}>
       <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b></button></li>)}</ul></Card>}
     <Card title={begin ? 'Teams' : 'Standings'} more={rows.length > 5 ? 'Full standings' : null} href={`#/l/${id}/standings`}><Rows ctx={ctx} rows={begin ? rows : rows.slice(0, 5)} head={begin ? ['Pts'] : ['30 days', 'Pts']} cells={(r) => (begin ? [] : [month(r)])} /></Card>
+    {far.length > 0 && <Card title="Longest dingers" more="See all" href={`#/l/${id}/longest`}><FarList ctx={ctx} rows={far} /></Card>}
+    {steals.length + busts.length > 0 && <Card title="Draft steals and busts" more="See all" href={`#/l/${id}/value`}><ValueList ctx={ctx} rows={[...steals, ...busts]} /></Card>}
     {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}
   </section>);
 }
@@ -48,6 +55,37 @@ function headline({ spot, n, total }) {
   const who = lastName(spot.name);
   if (spot.type === 'hbp') return n > 1 ? `${who} plunked ${n === 2 ? 'twice' : `${n} times`} in a day` : total === 1 ? `${who} takes his first plunking` : `${who} plunked for the ${ordinal(total)} time`;
   return n > 1 ? `${who} goes deep ${n === 2 ? 'twice' : `${n} times`}, now at ${total}` : `${who} hits No. ${total}`;
+}
+
+const FarList = ({ ctx, rows, ranked }) => <ol class="list">{rows.map((x, i) => { const p = ctx.stats.players[x.id], s = x.spot, name = s?.name || p?.[0] || 'Unknown player';
+  return <li key={x.id + x.day + i}><button type="button" class="prow tap" onClick={() => ctx.openPlayer({ playerId: x.id, name, spot: s })}>{ranked && <span class="rk">{i + 1}</span>}<Face mlb={p?.[1]} />
+    <span class="who"><b>{name}</b><small>{[s ? ctx.teamOf[s.teamId]?.name : p?.[1], shortDate(x.day), x.pitcher && `off ${x.pitcher}`].filter(Boolean).join(', ')}</small></span><Tiles small n={x.feet} /><small class="unit">ft</small></button></li>; })}</ol>;
+
+const ValueList = ({ ctx, rows }) => <ul class="list">{rows.map(({ spot: s, type, n, pick, diff, call }) => <li key={s.id}><button type="button" class="prow tap" onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={ctx.stats.players[s.playerId]?.[1]} />
+  <span class="who"><b>{s.name}</b><small>{ctx.teamOf[s.teamId]?.name}, pick {pick}, {n} {type.toUpperCase()}</small></span><span class={'verdict ' + call}>{call === 'steal' ? 'Steal' : 'Bust'}</span><Tiles small n={signed(diff)} /></button></li>)}</ul>;
+
+export function Longest({ ctx }) {
+  const [scope, setScope] = useState('league');
+  const detail = useDetail(ctx.stats);
+  const rows = longest(detail, ctx.settings, scope === 'league' ? ctx.spots : null);
+  return <Shell ctx={ctx} top={<Top title="Longest dingers" back sub={ctx.league.name} />}><section>
+    <Seg label="Who" value={scope} onChange={setScope} options={[['league', 'Our league'], ['mlb', 'All MLB']]} />
+    {!ctx.stats || detail === null ? <Loading text="Measuring dingers" /> : rows.length ? <><div class="card flush"><FarList ctx={ctx} rows={rows} ranked /></div>
+      <p class="muted">{scope === 'league' ? 'Home runs that counted for a team in your league.' : 'The 50 longest home runs in the majors this season.'} Distances come in a few hours after each game.</p></>
+      : <Empty title="Nothing measured yet">Distances show up a few hours after each game.</Empty>}
+  </section></Shell>;
+}
+
+export function DraftValue({ ctx }) {
+  const [view, setView] = useState('steals');
+  const { stats, spots, settings, today } = ctx;
+  const all = draftValue(spots, stats, settings, today), rows = view === 'steals' ? all.filter((v) => v.call === 'steal') : all.filter((v) => v.call === 'bust').reverse();
+  return <Shell ctx={ctx} top={<Top title="Draft value" back sub={ctx.league.name} />}><section>
+    <Seg label="Show" value={view} onChange={setView} options={[['steals', 'Steals'], ['busts', 'Busts']]} />
+    {!stats && spots.length ? <Loading text="Grading the draft" /> : rows.length ? <><div class="card flush"><ValueList ctx={ctx} rows={rows} /></div>
+      <p class="muted">The number is points above or below what that pick should bring: the best season so far for the first pick, the second best for the second, and so on. It counts the player’s whole season, even after being dropped. Picks that landed close to what they should bring aren’t listed.</p></>
+      : all.length ? <Empty title={`No ${view} yet`}>{view === 'steals' ? 'Nobody is far ahead of their draft spot.' : 'Nobody is far behind their draft spot.'}</Empty> : <Empty title="Too early to say">Steals and busts show up three weeks into the season, for leagues that drafted in the app.</Empty>}
+  </section></Shell>;
 }
 
 export function Standings({ ctx, tab }) {
@@ -182,10 +220,24 @@ export function PlayerSheet({ ctx, playerId, name, spot, onClose }) {
   const counts = (d) => s && (!from || d >= from) && (!s.droppedOn || d < s.droppedOn);
   const type = s?.type || (tot.hbp > tot.hr ? 'hbp' : 'hr'), i = type === 'hr' ? 1 : 2, range = last30(stats, today);
   const month = countBetween(stats, playerId, range.since, null, range.through)[type];
+  const detail = useDetail(stats), f = stats?.lastDay && form(stats.events[playerId], type, stats, today), cut = detail && splits(detail.splits[playerId], type);
+  const T = type.toUpperCase(), how = (d) => (detail && detail.hr[playerId] || []).filter((h) => h[0] === d);
   return <Sheet title={p?.[0] || name} onClose={onClose} sub={<>{p?.slice(1).filter(Boolean).join(', ')}{s && <><br />{s.droppedOn ? 'Was on' : 'On'} {teamOf[s.teamId]?.name}, {s.type.toUpperCase()} slot</>}</>} art={<Face mlb={p?.[1]} size="xl" />}>
     <div class="stats"><div><Tiles n={tot.hr} /><small>Home runs</small></div><div><Tiles n={tot.hbp} /><small>Hit by pitch</small></div><div><Tiles n={month} /><small>{type.toUpperCase()}, 30 days</small></div>{s && <div><Tiles n={spotPoints(s, stats, settings)} /><small>Points for team</small></div>}</div>
+    {f && f.total > 0 && <Card title="Pace and streaks"><div class="stats three">
+      <div><Tiles n={f.over ? proj?.[i - 1] ?? '–' : f.pace ?? '–'} /><small>{f.over ? 'Was projected' : 'On pace for'}</small></div><div><Tiles n={cut?.every ?? '–'} /><small>{type === 'hr' ? 'At-bats' : 'Trips'} per {T}</small></div><div><Tiles n={f.over ? shortDate(f.last) : f.since} /><small>{f.over ? `Last ${T}` : `Days since last ${T}`}</small></div></div>
+      <p class="muted">{f.wait > 0 && `Longest wait between ${T}s: ${plural(f.wait, 'day')}. `}{f.multi > 0 && `Two or more in a day: ${plural(f.multi, 'time')}.`}</p></Card>}
+    {cut?.n > 0 && <Card title={type === 'hr' ? 'Where they come from' : 'Where the plunkings come from'}><Split type={type} a={['Home', cut.h]} b={['Away', cut.a]} /><Split type={type} a={['Off lefties', cut.vl]} b={['Off righties', cut.vr]} /></Card>}
     {log.length > 0 && stats && <Card title={type === 'hr' ? 'Home runs by month' : 'Hit by pitch by month'}><Bars label="By month" rows={byMonth(log.map((e) => [e[0], e[i]]), stats, today)} /></Card>}
     <p>{s ? (s.addedOn || s.droppedOn) && `${teamOf[s.teamId]?.name} ${s.droppedOn ? 'had' : 'has had'} him${s.addedOn ? ` since ${shortDate(s.addedOn)}` : ''}${s.droppedOn ? ` until ${shortDate(s.droppedOn)}` : ''}. ` : 'Not on a team in your league. '}Last season: {prior[0]} HR, {prior[1]} HBP.{proj && ` Preseason projection: ${proj[0]} HR, ${proj[1]} HBP${proj[2] !== undefined ? ' if he plays regularly' : ''}.`}</p>
-    <Card title="Every HR and HBP">{log.length ? <ul class="list log">{log.map(([d, h, b]) => <li key={d}><span>{shortDate(d)}</span><span>{[h && `${h > 1 ? h + ' ' : ''}HR`, b && `${b > 1 ? b + ' ' : ''}HBP`].filter(Boolean).join(', ')}</span><small>{!s ? '' : !counts(d) ? 'not on team' : (s.type === 'hr' ? h : b) ? 'counted' : ''}</small></li>)}</ul> : <p class="muted pad">None yet this season.</p>}</Card>
+    <Card title="Every HR and HBP">{log.length ? <ul class="list log">{log.map(([d, h, b]) => <li key={d}><span>{shortDate(d)}</span><span>{[h && `${h > 1 ? h + ' ' : ''}HR`, b && `${b > 1 ? b + ' ' : ''}HBP`].filter(Boolean).join(', ')}</span><small>{!s ? '' : !counts(d) ? 'not on team' : (s.type === 'hr' ? h : b) ? 'counted' : ''}</small>{how(d).map((x, k) => <p key={k}>{describe(x)}</p>)}</li>)}</ul> : <p class="muted pad">None yet this season.</p>}</Card>
   </Sheet>;
+}
+
+// "412 ft, 107 mph, off Rhett Lowder’s slider in the 3rd"
+const describe = ([, feet, mph, pitch, pitcher, inning]) => [feet && `${feet} ft`, mph && `${mph} mph`, pitcher && `${pitch.toLowerCase() || 'pitch'} from ${pitcher}${inning ? `, ${ordinal(inning)} inning` : ''}`].filter(Boolean).join(', ');
+
+function Split({ type, a, b }) {
+  const rate = ({ every }) => (every ? `1 every ${every} ${type === 'hr' ? 'at-bats' : 'trips'}` : 'None yet');
+  return <div class="halves"><p><b>{a[0]}</b><b>{b[0]}</b></p><p class="big"><b>{a[1].n}</b><span class="split" aria-hidden="true">{a[1].n > 0 && <i style={{ flex: a[1].n }} />}{b[1].n > 0 && <i class="b" style={{ flex: b[1].n }} />}</span><b>{b[1].n}</b></p><p><small>{rate(a[1])}</small><small>{rate(b[1])}</small></p></div>;
 }

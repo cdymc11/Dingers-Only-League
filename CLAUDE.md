@@ -36,3 +36,6 @@ See README.md for the layout and commands.
 - Team logos live in `src/lib/logos.js`. A team saves the logo's key in `emblem` (old teams have an emoji, mapped in `OLD`). Every
   logo includes something from baseball, and two teams in a league can't pick the same one. Never rename or remove a key.
 - The owner decided against a Compare tab.
+- Distances and splits live in `<season>-detail.json`, apart from the scores, and load only on screens that show them (`useDetail`). The
+  app must work without that file. Scores never read it.
+- Steals and busts compare a pick with the season that draft spot should bring, not with projections. Close calls aren't listed.
