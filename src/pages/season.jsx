@@ -58,7 +58,7 @@ export function Home({ ctx, tab }) {
     {view === 'projected' && <><Rows ctx={ctx} rows={projected(teams, spots, stats, settings, today)} head={['Now', 'Finish']} cells={(r) => [of(now, r).points]} />
       <p class="muted">Points so far, plus the rest of the season at a blend of each player’s preseason projection and this year’s pace. Projections use the last three seasons, minor leagues included, and assume rookies play regularly.</p></>}
     {news.length > 0 && <Card title="Latest dingers" more="Scores" href={`#/l/${id}/recent`}><ul class="list">{news.map((x) => <li key={x.spot.id + x.day}><button type="button" class="prow" onClick={() => ctx.openPlayer({ playerId: x.spot.playerId, name: x.spot.name, spot: x.spot })}>
-      <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b><Icon name="go" /></button></li>)}</ul></Card>}
+      <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b>{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b><Icon name="go" /></button></li>)}</ul></Card>}
     {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}</>);
 }
 function headline({ spot, n, total }) {
