@@ -12,6 +12,10 @@ test('spacing comes from the scale', () => {
   const bad = ['padding(?:-\\w+)*', 'margin(?:-\\w+)*', '(?:row-|column-)?gap'].flatMap(rules).filter((v) => /[\d.]+(px|rem|em)/.test(v.replace(/env\([^)]*\)/g, '')) && v !== '2px');
   assert.deepEqual(bad, []);
 });
+test('text uses the seven sizes, icons come from one set', () => {
+  assert.deepEqual([...rules('font-size'), ...rules('font').filter((v) => v !== 'inherit')].filter((v) => !/var\(--t[1-7]\)/.test(v)), []);
+  for (const f of ['src/ui.jsx', ...readdirSync('src/pages').map((x) => `src/pages/${x}`)]) assert.ok(!/[›‹→←↑↓↗✕×★☆−]|>\+</.test(readFileSync(f, 'utf8')), `typed symbol in ${f}`);
+});
 test('corners, colors and outlines come from tokens', () => {
   assert.deepEqual(rules('border-radius').filter((v) => /\dpx/.test(v)), []);
   assert.deepEqual(rest.match(/#[0-9a-f]{3,8}\b/gi) || [], []);

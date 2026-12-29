@@ -45,7 +45,7 @@ export function Sheet({ title, sub, art, onClose, children }) {
     return () => { document.body.classList.remove('locked'); d.close(); };
   }, []);
   return <dialog ref={ref} class="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
-    <div class="sheet-in"><header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{art}<button type="button" class="x" aria-label="Close" onClick={onClose}><Icon d="M6 6l12 12M18 6L6 18" /></button></header>{children}</div>
+    <div class="sheet-in"><header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{art}<button type="button" class="x" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>{children}</div>
   </dialog>;
 }
 
@@ -67,11 +67,23 @@ export const Face = ({ mlb, size = '' }) => { const c = CAPS[mlb] || '#7a7568'; 
 
 // The cream band across the top of every screen.
 export const Top = ({ title, sub, back, left, right, children }) => <header class="top"><div class="top-row">
-  {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon d="M15 5l-7 7 7 7" /></button>}{left}
+  {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon name="back" /></button>}{left}
   <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}</div>{children}</header>;
 // One league screen: header, tabs, then the page. `notice` is whatever the league needs to say first.
 export const Shell = ({ ctx, top, tabs, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main></>;
-export const Icon = ({ d }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+// Every icon in the app: 24 by 24, drawn with one line weight. Never type a symbol such as an arrow or a star,
+// because phones draw those differently.
+const ICONS = {
+  league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3.5 5M17 6h3c0 3-1 4.5-3.5 5M12 14v4M8 20h8M9.5 18h5', // trophy
+  team: 'M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z', // jersey
+  players: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21',
+  recent: 'M3 6h18v12H3zM12 6v12M7.5 9.5v5M15 9.5h3v5h-3z', // scoreboard
+  draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', more: 'M4 7h16M4 12h16M4 17h16',
+  bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.05 5.9L12 16.9 6.75 19.7 7.8 13.8 3.5 9.7l5.9-.8z',
+  back: 'M15 5l-7 7 7 7', go: 'M9 6l6 6-6 6', out: 'M8 16L17 7M9 7h8v8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
+  close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
+};
+export const Icon = ({ name }) => <svg class={name === 'go' || name === 'out' ? 'ic go' : 'ic'} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 export const Tabs = ({ items, on, label = 'Section' }) => <nav class="subtabs" aria-label={label}>{items.map(([k, t, href]) => <a key={k} href={href} aria-current={k === on ? 'page' : undefined}>{t}</a>)}</nav>;
 export const Card = ({ title, more, href, children }) => <section class="card flush"><div class="card-head"><h2>{title}</h2>{more && <a class="link" href={href}>{more}</a>}</div>{children}</section>;
 
@@ -112,7 +124,7 @@ export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', draft
     <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span class="w-star" />}{onPick && <span class="w-act" />}</div>
     <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(', ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
-      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
+      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}><Icon name="star" /></button>}
       {onPick && <Btn kind="mini primary" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}</div>
   </div>;

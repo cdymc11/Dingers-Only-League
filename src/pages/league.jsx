@@ -11,10 +11,6 @@ import { Commish } from './commish.jsx';
 
 const go = (p) => { location.hash = p; };
 const NEED = ['league', 'draft', 'members', 'teams', 'players', 'moves'];
-const ICONS = {
-  league: 'M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6', team: 'M12 3l8 3v6c0 5-3 8-8 10-5-2-8-5-8-10V6z', players: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21',
-  draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', recent: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2', more: 'M4 7h16M4 12h16M4 17h16',
-};
 const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, more: More, rules: Rules, people: People, commish: Commish };
 
 export function League({ id, tab, arg, sub, user, leagues }) {
@@ -65,7 +61,7 @@ export function League({ id, tab, arg, sub, user, leagues }) {
 
   return <>
     <Page ctx={ctx} tab={tab} arg={arg} sub={sub} />
-    <nav class="tabs" aria-label="Main">{nav.map(([k, t, to]) => <a key={k} href={`#/l/${id}/${to || k}`} aria-current={on === k ? 'page' : undefined}><Icon d={ICONS[k]} />{t}</a>)}</nav>
+    <nav class="tabs" aria-label="Main">{nav.map(([k, t, to]) => <a key={k} href={`#/l/${id}/${to || k}`} aria-current={on === k ? 'page' : undefined}><Icon name={k} />{t}</a>)}</nav>
     {player && <PlayerSheet ctx={ctx} {...player} onClose={() => setPlayer(null)} />}
   </>;
 }

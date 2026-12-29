@@ -2,16 +2,16 @@ import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { DONATE_URL } from '../config.js';
 import { history, losingText } from '../lib/scoring.js';
-import { Badge, Btn, Confirm, Empty, Loading, Seg, Shell, Top, plural, share, shortDate } from '../ui.jsx';
+import { Badge, Btn, Icon, Confirm, Empty, Loading, Seg, Shell, Top, plural, share, shortDate } from '../ui.jsx';
 import { LeagueTabs } from './season.jsx';
 
 const go = (p) => { location.hash = p; };
 
 export function More({ ctx }) {
   const rows = [ctx.isCommish && ['commish', 'Commissioner', 'Scoring, rosters, moves and teams'], ['people', 'Invite and members', plural(ctx.members.length, 'person').replace('persons', 'people')], ['rules', 'Rules', 'How this league works'], ctx.drafting ? ['recent', 'Scores', 'Today’s games'] : ['draft', 'Draft', 'Every pick']].filter(Boolean);
-  return <Shell ctx={ctx} top={<Top title="More" sub={ctx.league.name} />}><section><ul class="list card flush">{rows.map(([k, t, s]) => <li key={k}><a class="nav-row" href={`#/l/${ctx.id}/${k}`}><span class="who"><b>{t}</b><small>{s}</small></span><span class="go" aria-hidden="true">›</span></a></li>)}</ul>
-    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span class="go" aria-hidden="true">›</span></a></li><li><a class="nav-row" href="#/"><b>Switch league</b><span class="go" aria-hidden="true">›</span></a></li><li><a class="nav-row" href="#/account"><b>Account</b><span class="go" aria-hidden="true">›</span></a></li>
-      {DONATE_URL && <li><a class="nav-row" href={DONATE_URL} target="_blank" rel="noopener"><b>Support Dingers Only</b><span class="go" aria-hidden="true">↗</span></a></li>}</ul>
+  return <Shell ctx={ctx} top={<Top title="More" sub={ctx.league.name} />}><section><ul class="list card flush">{rows.map(([k, t, s]) => <li key={k}><a class="nav-row" href={`#/l/${ctx.id}/${k}`}><span class="who"><b>{t}</b><small>{s}</small></span><Icon name="go" /></a></li>)}</ul>
+    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><Icon name="go" /></a></li><li><a class="nav-row" href="#/"><b>Switch league</b><Icon name="go" /></a></li><li><a class="nav-row" href="#/account"><b>Account</b><Icon name="go" /></a></li>
+      {DONATE_URL && <li><a class="nav-row" href={DONATE_URL} target="_blank" rel="noopener"><b>Support Dingers Only</b><Icon name="out" /></a></li>}</ul>
     <p class="muted center">Not affiliated with Major League Baseball.</p></section></Shell>;
 }
 

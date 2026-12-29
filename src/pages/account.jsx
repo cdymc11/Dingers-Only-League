@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { baseballToday } from '../lib/mlb.js';
-import { Btn, Field, Loading, Sheet, Tiles, Top, toast, useSave } from '../ui.jsx';
+import { Btn, Icon, Field, Loading, Sheet, Tiles, Top, toast, useSave } from '../ui.jsx';
 
 const go = (p) => { location.hash = p; };
 const Logo = ({ children }) => <header class="top hero"><svg viewBox="0 0 320 90" aria-hidden="true"><path d="M8 84C70 20 150-6 246 30" fill="none" stroke="var(--navy)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11" /><circle cx="264" cy="38" r="16" fill="#fff" stroke="var(--navy)" stroke-width="2" /><path d="M255 27c6 7 6 16 0 23M273 27c-6 7-6 16 0 23" fill="none" stroke="var(--red)" stroke-width="2" /></svg><h1>Dingers Only</h1>{children}</header>;
@@ -63,7 +63,7 @@ export function Home({ user, leagues }) {
   const [sheet, setSheet] = useState(null);
   return <><Logo /><main class="page">
     <div class="head"><h2>Your leagues</h2><button type="button" class="link" onClick={() => go('/account')}>Account</button></div>
-    {leagues.length ? <ul class="list card flush">{leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" onClick={() => go(`/l/${l.id}/overview`)}><b>{l.name}</b><span class="go" aria-hidden="true">›</span></button></li>)}</ul>
+    {leagues.length ? <ul class="list card flush">{leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" onClick={() => go(`/l/${l.id}/overview`)}><b>{l.name}</b><Icon name="go" /></button></li>)}</ul>
       : <div class="card"><h3>No leagues yet</h3><p>Start one and invite your friends, or join with a code from your commissioner.</p></div>}
     <div class="row-btns"><Btn kind="primary" onClick={() => setSheet('new')}>Start a league</Btn><Btn onClick={() => setSheet('join')}>Join with a code</Btn></div>
     {sheet === 'new' && <NewLeague onClose={() => setSheet(null)} />}
@@ -84,7 +84,7 @@ function NewLeague({ onClose }) {
   const [busy, run] = useSave();
   return <Sheet title="Start a league" onClose={onClose}><form onSubmit={(e) => { e.preventDefault(); run(async () => go(`/l/${await db.createLeague({ ...f, name: f.name.trim() })}/overview`)); }}>
     <Field label="League name"><input required maxLength={40} value={f.name} onInput={(e) => setF({ ...f, name: e.target.value })} /></Field>
-    <div class="field"><span>Teams</span><div class="stepper"><Btn aria-label="Fewer teams" disabled={f.teamCount <= 2} onClick={() => setF({ ...f, teamCount: f.teamCount - 1 })}>−</Btn><Tiles n={f.teamCount} /><Btn aria-label="More teams" disabled={f.teamCount >= 20} onClick={() => setF({ ...f, teamCount: f.teamCount + 1 })}>+</Btn></div></div>
+    <div class="field"><span>Teams</span><div class="stepper"><Btn aria-label="Fewer teams" disabled={f.teamCount <= 2} onClick={() => setF({ ...f, teamCount: f.teamCount - 1 })}><Icon name="minus" /></Btn><Tiles n={f.teamCount} /><Btn aria-label="More teams" disabled={f.teamCount >= 20} onClick={() => setF({ ...f, teamCount: f.teamCount + 1 })}><Icon name="plus" /></Btn></div></div>
     <Field label="Season" hint={f.season === next ? null : 'Practice league: uses the finished season’s real stats, good for a mock draft.'}><select value={f.season} onChange={(e) => setF({ ...f, season: Number(e.target.value) })}><option value={next}>{next}</option><option value={next - 1}>{next - 1} (practice)</option></select></Field>
     <p class="muted">Starts with 7 HR players and 1 HBP player per team, 1 point each. You can change all of it later.</p>
     <button class="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create league'}</button></form></Sheet>;
@@ -101,7 +101,7 @@ export function Account({ user, leagues, onRename }) {
       <Field label="Your name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <p class="muted">Signed in as {user.email}. Your league can’t see your email.</p>
       <button class="btn primary" disabled={busy || !name.trim() || name.trim() === user.name}>Save name</button></form>
-    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><span class="go" aria-hidden="true">›</span></a></li></ul>
+    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><Icon name="go" /></a></li></ul>
     <div class="card"><Btn kind="wide" onClick={() => { go('/'); db.logOut(); }}>Sign out</Btn><Btn kind="wide quiet-danger" onClick={() => setDel(true)}>Delete my account</Btn></div>
     {del && <Sheet title="Delete your account?" onClose={() => setDel(false)}><form onSubmit={(e) => { e.preventDefault(); run(() => db.deleteAccount(pw, ids), 'Account deleted'); }}>
       <p>This removes you from every league and can’t be undone. Your teams stay so someone else can take over.</p>

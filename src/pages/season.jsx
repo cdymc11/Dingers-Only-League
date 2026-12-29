@@ -8,7 +8,6 @@ import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, 
 import { MoveLog } from './more.jsx';
 
 const go = (p) => { location.hash = p; };
-const BELL = 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4';
 const lastName = (n) => n.split(' ').slice(1).join(' ') || n;
 const signed = (n) => (n > 0 ? '+' : '') + n;
 
@@ -16,17 +15,17 @@ export const LeagueTabs = ({ ctx, on }) => <Tabs label="League" on={on} items={[
 
 const counted = ({ stats, games, today }) => shortDate(stats.lastDay > today ? today : games[today] ? today : stats.lastDay);
 
-function Rows({ ctx, rows, head, cells }) {
-  return <ol class="board"><li class="cols" aria-hidden="true"><span class="rk">#</span><span>Team</span>{head.map((h) => <span key={h}>{h}</span>)}</li>
+function Rows({ ctx, rows, head, cells, tight }) {
+  return <ol class={tight ? 'board tight' : 'board'}><li class="cols" aria-hidden="true"><span class="rk">#</span><span>Team</span>{head.map((h) => <span key={h}>{h}</span>)}<span class="go-gap" /></li>
     {rows.map((r) => <li key={r.team.id} class={[ctx.myTeam?.id === r.team.id && 'mine', r.status === 'lose' && 'loses'].filter(Boolean).join(' ')}><button type="button" onClick={() => go(`/l/${ctx.id}/team/${r.team.id}`)}>
       <span class="rk">{r.rank}</span><Badge team={r.team} /><span class="who"><b>{r.team.name}</b><small>{r.team.owner || 'No owner yet'}{r.status === 'lose' && <span class="sr">, losing spot</span>}</small></span>
-      {cells(r).map((c, i) => <span key={i} class="num">{c}</span>)}<Tiles small n={r.points} /></button></li>)}</ol>;
+      {cells(r).map((c, i) => <span key={i} class="num">{c}</span>)}<Tiles small n={r.points} /><Icon name="go" /></button></li>)}</ol>;
 }
 
 export function Overview({ ctx }) {
   const { teams, spots, stats, settings, draft, id, isCommish, league, today } = ctx;
   const begin = !spots.length, open = teams.filter((t) => !t.ownerUid).length;
-  const top = <Top title={league.name} back={() => go('/')} sub={ctx.live ? <span class="live">Games in progress</span> : `${plural(teams.length, 'team')}, ${league.season} season`} right={<a class="icon" href="#/alerts" aria-label="Notifications"><Icon d={BELL} /></a>} />;
+  const top = <Top title={league.name} back={() => go('/')} sub={ctx.live ? <span class="live">Games in progress</span> : `${plural(teams.length, 'team')}, ${league.season} season`} right={<a class="icon" href="#/alerts" aria-label="Notifications"><Icon name="bell" /></a>} />;
   const wrap = (x) => <Shell ctx={ctx} top={top} tabs={<LeagueTabs ctx={ctx} on="overview" />}>{x}</Shell>;
   const detail = useDetail(stats);
   if (!stats && !begin) return wrap(<Loading text="Counting dingers" />);
@@ -43,7 +42,7 @@ export function Overview({ ctx }) {
     {news.length > 0 && b && <Card title="The race for first"><div class="race"><div class="sides">{side(a)}<span>vs</span>{side(b)}</div>
       {ma + mb > 0 && <><div class="split" aria-hidden="true"><i style={{ flex: Math.max(0, ma) }} /><i style={{ flex: Math.max(0, mb) }} /></div><p><b>{ma}</b><span>Points, last 30 days</span><b>{mb}</b></p></>}</div></Card>}
     {news.length > 0 && <Card title="Latest dingers" more="See all" href={`#/l/${id}/recent`}><ul class="list">{news.map((x) => <li key={x.spot.id + x.day}><button type="button" class="prow" onClick={() => ctx.openPlayer({ playerId: x.spot.playerId, name: x.spot.name, spot: x.spot })}>
-      <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b></button></li>)}</ul></Card>}
+      <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b><Icon name="go" /></button></li>)}</ul></Card>}
     <Card title={begin ? 'Teams' : 'Standings'} more={rows.length > 5 ? 'Full standings' : null} href={`#/l/${id}/standings`}><Rows ctx={ctx} rows={begin ? rows : rows.slice(0, 5)} head={begin ? ['Pts'] : ['30 days', 'Pts']} cells={(r) => (begin ? [] : [month(r)])} /></Card>
     {far.length > 0 && <Card title="Longest dingers" more="See all" href={`#/l/${id}/longest`}><FarList ctx={ctx} rows={far} /></Card>}
     {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}
@@ -57,7 +56,7 @@ function headline({ spot, n, total }) {
 
 const FarList = ({ ctx, rows, ranked }) => <ol class="list">{rows.map((x, i) => { const p = ctx.stats.players[x.id], s = x.spot, name = s?.name || p?.[0] || 'Unknown player';
   return <li key={x.id + x.day + i}><button type="button" class="prow tap" onClick={() => ctx.openPlayer({ playerId: x.id, name, spot: s })}>{ranked && <span class="rk">{i + 1}</span>}<Face mlb={p?.[1]} />
-    <span class="who"><b>{name}</b><small>{[s ? ctx.teamOf[s.teamId]?.name : p?.[1], shortDate(x.day), x.pitcher && `off ${x.pitcher}`].filter(Boolean).join(', ')}</small></span><Tiles small n={x.feet} /><small class="unit">ft</small></button></li>; })}</ol>;
+    <span class="who"><b>{name}</b><small>{[s ? ctx.teamOf[s.teamId]?.name : p?.[1], shortDate(x.day), x.pitcher && `off ${x.pitcher}`].filter(Boolean).join(', ')}</small></span><Tiles small n={x.feet} /><small class="unit">ft</small><Icon name="go" /></button></li>; })}</ol>;
 
 export function Longest({ ctx }) {
   const [scope, setScope] = useState('league');
@@ -83,7 +82,7 @@ export function Standings({ ctx, tab }) {
     <p class="muted">Points from {shortDate(range.since)} to {shortDate(range.through)}. This doesn’t decide who wins or loses.</p></>);
   if (view === 'projected') return wrap(!spots.length ? <Empty title="Nothing to project yet">Check back once the draft is done.</Empty> : <><Rows ctx={ctx} rows={projected(teams, spots, stats, settings, today)} head={['Now', 'Finish']} cells={(r) => [of(now, r).points]} />
     <p class="muted">Points so far, plus the rest of the season at a blend of each player’s preseason projection and this year’s pace. Projections use the last three seasons, minor leagues included, and assume rookies play regularly.</p></>);
-  return wrap(<><Rows ctx={ctx} rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
+  return wrap(<><Rows ctx={ctx} tight rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
     <p class="key-line"><i />Losing places: {losingText(settings, teams.length)}</p>
     {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}</>);
 }
@@ -112,8 +111,8 @@ export function Players({ ctx }) {
     <input class="search" type="search" placeholder="Search players or MLB teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     <Seg label="Who" value={scope} onChange={setScope} options={[['league', 'Our league'], ['free', 'Available'], ['mlb', 'All MLB']]} />
     <Seg label="Stat" value={type} onChange={setType} options={[['hr', 'Home runs'], ['hbp', 'Hit by pitch']]} />
-    {rows.length ? <div class="card flush"><div class="cols"><span>Player</span><span>30 days</span><span>{scope === 'league' ? 'Pts' : type.toUpperCase()}</span></div><ol class="list">{rows.map((r) => <li key={r.key}><button type="button" class={'prow tap' + (r.spot?.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: r.id, name: r.name, spot: r.spot })}>
-      <span class="rk">{r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(', ')}</small></span><span class="num">{r.month}</span><Tiles small n={r.n} /></button></li>)}</ol></div>
+    {rows.length ? <div class="card flush"><div class="cols"><span>Player</span><span>30 days</span><span>{scope === 'league' ? 'Pts' : type.toUpperCase()}</span><span class="go-gap" /></div><ol class="list">{rows.map((r) => <li key={r.key}><button type="button" class={'prow tap' + (r.spot?.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: r.id, name: r.name, spot: r.spot })}>
+      <span class="rk">{r.rank}</span><Face mlb={stats.players[r.id]?.[1]} /><span class="who"><b>{r.name}</b><small>{[stats.players[r.id]?.[1], r.fantasy?.name || (scope === 'mlb' && 'Available'), r.spot?.droppedOn && 'dropped'].filter(Boolean).join(', ')}</small></span><span class="num">{r.month}</span><Tiles small n={r.n} /><Icon name="go" /></button></li>)}</ol></div>
       : any ? <Empty title="No players found">Check the spelling, or try just a last name.</Empty>
       : <Empty title={scope === 'league' ? 'Nobody drafted yet' : 'No games yet'}>{scope === 'league' ? 'Players show up here once the draft starts.' : 'Leaders show up after Opening Day.'}</Empty>}
   </section>);
@@ -155,7 +154,7 @@ export function TeamPage({ ctx, arg, sub }) {
   const row = standings(teams, spots, stats, settings).find((r) => r.team.id === team.id), range = last30(stats, today);
   const mine = rosterOrder(spots.filter((s) => s.teamId === team.id), moves).map((s) => ({ ...s, pts: spotPoints(s, stats, settings), month: spotPoints(s, stats, settings, range) }));
   const group = (type, label) => { const l = mine.filter((s) => s.type === type); const openSlots = settings[type + 'Slots'] - l.filter((s) => !s.droppedOn).length;
-    return (l.length > 0 || openSlots > 0) && <Card title={label}>{l.length > 0 && <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span></div>}<ul class="list roster">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(', '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(', ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /></button></li>)}
+    return (l.length > 0 || openSlots > 0) && <Card title={label}>{l.length > 0 && <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span><span class="go-gap" /></div>}<ul class="list roster">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(', '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(', ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /><Icon name="go" /></button></li>)}
       {openSlots > 0 && <li class="prow open">{plural(openSlots, 'open spot')}</li>}</ul></Card>; };
   const used = moves.filter((m) => m.teamId === team.id).length, left = Math.max(0, settings.maxMoves - used), closed = settings.moveDeadline && today > settings.moveDeadline;
   const view = ['stats', 'moves'].includes(sub) ? sub : 'roster', canEdit = team.id === myTeam?.id || isCommish;

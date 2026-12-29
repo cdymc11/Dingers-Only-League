@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { TIMES, chooseAuto, clockText, deadline, slotsLeft } from '../lib/draft.js';
-import { Badge, Btn, Confirm, Empty, Field, Loading, PlayerPicker, Face, Seg, Sheet, Shell, Tiles, Top, plural, toast, useSave } from '../ui.jsx';
+import { Badge, Btn, Confirm, Empty, Field, Icon, Loading, PlayerPicker, Face, Seg, Sheet, Shell, Tiles, Top, plural, toast, useSave } from '../ui.jsx';
 
 // When time runs out, whichever phone is around makes the pick: the owner's first, then
 // the commissioner's, then anyone's. The database lets only one through.
@@ -56,7 +56,7 @@ function Queue({ ctx, onPick }) {
   if (!ctx.queueReady) return <Loading text="Getting your queue" />;
   if (!list.length) return <Empty title="Your queue is empty">Tap the star next to a player to line him up. Only you can see your queue until an auto-pick needs it.</Empty>;
   return <ol class="list card flush queue">{list.map((p, i) => <li key={p.id} class="prow"><span class="rk">{i + 1}</span><Face mlb={ctx.stats?.players[p.id]?.[1]} /><div class="who"><b>{p.name}</b><small>{[p.type.toUpperCase(), ctx.stats?.players[p.id]?.[1]].filter(Boolean).join(', ')}</small></div>
-    {!onPick && <><Btn kind="mini" busy={busy} disabled={!i} aria-label={`Move ${p.name} up`} onClick={() => swap(i, i - 1)}>↑</Btn><Btn kind="mini" busy={busy} disabled={i === list.length - 1} aria-label={`Move ${p.name} down`} onClick={() => swap(i, i + 1)}>↓</Btn><Btn kind="mini" busy={busy} aria-label={`Remove ${p.name} from queue`} onClick={() => save(list.filter((x) => x.id !== p.id))}>✕</Btn></>}
+    {!onPick && <><Btn kind="mini" busy={busy} disabled={!i} aria-label={`Move ${p.name} up`} onClick={() => swap(i, i - 1)}><Icon name="up" /></Btn><Btn kind="mini" busy={busy} disabled={i === list.length - 1} aria-label={`Move ${p.name} down`} onClick={() => swap(i, i + 1)}><Icon name="down" /></Btn><Btn kind="mini" busy={busy} aria-label={`Remove ${p.name} from queue`} onClick={() => save(list.filter((x) => x.id !== p.id))}><Icon name="close" /></Btn></>}
     {onPick && <Btn kind="mini primary" aria-label={`Draft ${p.name}`} onClick={() => onPick(p)}>Draft</Btn>}</li>)}</ol>;
 }
 
@@ -98,7 +98,7 @@ function Setup({ ctx }) {
     <ClockFields f={clock} setF={setClock} />
     <div class="head"><h3 class="sub">Draft order</h3><Btn kind="mini" onClick={shuffle}>Shuffle</Btn></div>
     <ol class="list card flush">{live.map((t, i) => <li key={t} class="prow"><span class="rk">{i + 1}</span><Badge team={ctx.teamOf[t]} /><div class="who"><b>{ctx.teamOf[t].name}</b><small>{ctx.teamOf[t].owner || 'No owner yet'}</small></div>
-      <Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} up`} disabled={!i} onClick={() => swap(i, i - 1)}>↑</Btn><Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} down`} disabled={i === live.length - 1} onClick={() => swap(i, i + 1)}>↓</Btn></li>)}</ol>
+      <Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} up`} disabled={!i} onClick={() => swap(i, i - 1)}><Icon name="up" /></Btn><Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} down`} disabled={i === live.length - 1} onClick={() => swap(i, i + 1)}><Icon name="down" /></Btn></li>)}</ol>
     {spots.length > 0 && <p class="note">Rosters already have players. Clear them under Commissioner before drafting.</p>}
     <Btn kind="primary wide" disabled={!!spots.length || rounds < 1} onClick={() => setAsk(true)}>Start the draft</Btn>
     {ask && <Confirm title="Start the draft?" action="Start" onClose={() => setAsk(false)} onYes={() => db.startDraft(league, live, format, clock)}

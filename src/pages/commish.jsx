@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
-import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, Shell, Top, shortDate, useSave } from '../ui.jsx';
+import { Badge, Btn, Icon, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, Shell, Top, shortDate, useSave } from '../ui.jsx';
 import { losingPlaces, ordinal, rosterOrder } from '../lib/scoring.js';
 import { MoveLog } from './more.jsx';
 
@@ -50,7 +50,7 @@ function Teams({ ctx }) {
   const [open, setOpen] = useState(null);
   const [busy, run] = useSave();
   const running = ['active', 'paused'].includes(ctx.draft?.status);
-  return <><p class="muted">Tap a team to change its owner, players or score.</p><ul class="list card flush">{ctx.teams.map((t) => <li key={t.id}><button type="button" class="prow tap" onClick={() => setOpen(t.id)}><Badge team={t} /><span class="who"><b>{t.name}</b><small>{t.owner || 'No owner yet'}</small></span><span class="go" aria-hidden="true">›</span></button></li>)}</ul>
+  return <><p class="muted">Tap a team to change its owner, players or score.</p><ul class="list card flush">{ctx.teams.map((t) => <li key={t.id}><button type="button" class="prow tap" onClick={() => setOpen(t.id)}><Badge team={t} /><span class="who"><b>{t.name}</b><small>{t.owner || 'No owner yet'}</small></span><Icon name="go" /></button></li>)}</ul>
     <Btn kind="wide" busy={busy} disabled={ctx.teams.length >= 20 || running} onClick={() => run(() => db.addTeam(ctx.id, ctx.teams), 'Team added')}>Add a team</Btn>
     {open && ctx.teamOf[open] && <EditTeam ctx={ctx} team={ctx.teamOf[open]} locked={running} onClose={() => setOpen(null)} />}</>;
 }
