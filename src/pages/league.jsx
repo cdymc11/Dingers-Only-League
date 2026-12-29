@@ -6,12 +6,12 @@ import { useStats } from '../stats.js';
 import { Badge, Btn, Empty, Icon, Loading, Top, useSave } from '../ui.jsx';
 import { Overview, Standings, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest } from './season.jsx';
 import { Draft, useAutoDraft } from './draft.jsx';
-import { More, History, Rules, People } from './more.jsx';
+import { LeaguePage, History, Rules, People } from './more.jsx';
 import { Commish } from './commish.jsx';
 
 const go = (p) => { location.hash = p; };
 const NEED = ['league', 'draft', 'members', 'teams', 'players', 'moves'];
-const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, more: More, rules: Rules, people: People, commish: Commish };
+const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, league: LeaguePage, rules: Rules, people: People, commish: Commish };
 
 export function League({ id, tab, arg, sub, user, leagues }) {
   const [d, setD] = useState({});
@@ -39,8 +39,8 @@ export function League({ id, tab, arg, sub, user, leagues }) {
     return { id, league: { ...d.league, settings }, settings, draft: d.draft, members: d.members, moves: d.moves, teams, spots,
       teamOf: Object.fromEntries(teams.map((t) => [t.id, t])), myTeam: teams.find((t) => t.ownerUid === user.uid),
       taken: new Set(spots.filter((s) => !s.droppedOn).map((s) => s.playerId)),
-      isCommish: d.league.ownerUid === user.uid, queue: queue || [], queueReady: !!queue, editQueue, user, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
-  }, [d, stats, games, live, user, queue]);
+      isCommish: d.league.ownerUid === user.uid, queue: queue || [], queueReady: !!queue, editQueue, user, leagues, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
+  }, [d, stats, games, live, user, queue, leagues]);
   useAutoDraft(ctx);
 
   if (lost) return <><Top title="League" back={() => go('/')} /><main class="page"><Empty title="You can’t open this league">It may have been deleted, or the commissioner may have removed you. If neither sounds right, check your connection and try again.</Empty>
@@ -49,11 +49,13 @@ export function League({ id, tab, arg, sub, user, leagues }) {
 
   // Rosters entered by hand skip the draft, so don't keep offering it all season.
   const drafting = ctx.drafting = ctx.draft?.status !== 'done' && !(ctx.spots.length && (!ctx.draft || ctx.draft.status === 'setup'));
-  const nav = [['league', 'League', 'overview'], ['team', 'My team'], ['players', 'Players'], drafting ? ['draft', 'Draft'] : ['recent', 'Scores'], ['more', 'More']];
-  const on = tab === 'team' ? (!arg || arg === ctx.myTeam?.id ? 'team' : 'league') : tab === 'players' || tab === nav[3][0] ? tab : ['draft', 'recent', 'more', 'rules', 'people', 'commish'].includes(tab) ? 'more' : 'league';
+  // There's nothing to rank until the draft is done, so Draft borrows that spot.
+  const ranks = drafting ? 'home' : 'standings';
+  const nav = [['home', 'Home', 'overview'], drafting ? ['draft', 'Draft'] : ['standings', 'Standings'], ['team', 'My team'], ['players', 'Players'], ['league', 'League']];
+  const on = { standings: ranks, projected: ranks, history: ranks, team: !arg || arg === ctx.myTeam?.id ? 'team' : ranks, players: 'players', longest: 'players', draft: drafting ? 'draft' : 'league', league: 'league', moves: 'league', rules: 'league', people: 'league', commish: 'league' }[tab] || 'home';
   const Page = PAGES[tab] || Overview;
   const myTurn = ctx.draft?.status === 'active' && ctx.myTeam && ctx.draft.order[ctx.draft.current] === ctx.myTeam.id;
-  const locked = !ctx.myTeam && !(ctx.isCommish && ['commish', 'people', 'more'].includes(tab));
+  const locked = !ctx.myTeam && !(ctx.isCommish && ['commish', 'people', 'league'].includes(tab));
   ctx.blocked = locked && ctx.teams.some((t) => !t.ownerUid);
   ctx.notice = <>{error && !stats && <p class="note">{error}</p>}
     {myTurn && tab !== 'draft' && <a class="banner" href={`#/l/${id}/draft`}>You’re on the clock. Make your pick.</a>}

@@ -36,6 +36,8 @@ Everything lives at the top of `src/styles.css`, and `tests/design.test.mjs` fai
   One navy button per screen: the main thing to do there.
 - **Red** means now, or a permanent delete. Buttons repeated down a list stay plain, and the confirmation is red.
 - **Sizes:** at least 44 high for anything you tap, 56 for a list row. Rows and column headings use the same gaps, so they line up.
+- **Menus:** five bottom buttons, each with one job: Home (what just happened), Standings, My team, Players, League (everything you look up now and then).
+  Draft takes the Standings spot until the draft is done. Your own notifications and account are top right, never mixed in with the league.
 - **Details** under a name are separated by commas. A menu item and the page it opens have the same name.
 
 - **Ballpark:** `src/ballpark.jsx` ends every page except the draft room and commissioner pages, where people are busy.

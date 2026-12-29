@@ -12,7 +12,7 @@ export function Commish({ ctx, arg, sub }) {
     {/* Settings stays loaded, so half-typed changes survive a look at another tab. */}
     <section hidden={tab !== 'settings'}><Settings ctx={ctx} /></section>
     {tab !== 'settings' && <section>{tab === 'teams' ? <Teams ctx={ctx} /> : tab === 'moves' ? <Moves ctx={ctx} teamId={sub} /> : <Danger ctx={ctx} />}</section>}
-  </>, <Seg under label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Moves'], ['league', 'League']]} />);
+  </>, <Seg under label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Make moves'], ['league', 'Reset or delete']]} />);
 }
 
 function Settings({ ctx }) {

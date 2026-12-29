@@ -67,20 +67,22 @@ export const Face = ({ mlb, size = '' }) => { const c = CAPS[mlb] || '#7a7568'; 
   <path d="M5 40Q6 29 16 28H24Q34 29 35 40Z" fill={c} /><rect x="16" y="22" width="8" height="8" fill="#a8a296" /><ellipse cx="20" cy="18" rx="7.2" ry="8.6" fill="#bdb7aa" /><path d="M12.4 15Q12.6 6.8 20 6.8Q27.4 6.8 27.6 15ZM12 14.6H28Q31 14.8 30 17Q22 15.4 12 16.4Z" fill={c} /></svg></span>; };
 
 // The cream band across the top of every screen.
-export const Top = ({ title, sub, back, left, right, children }) => <header class="top"><div class="top-row">
+// Your own things sit top right on every main page, apart from the league's. `mine` turns them on.
+const Mine = () => <span class="mine-links"><a class="icon" href="#/alerts" aria-label="Notifications"><Icon name="bell" /></a><a class="icon" href="#/account" aria-label="Account"><Icon name="me" /></a></span>;
+export const Top = ({ title, sub, back, left, right, mine, children }) => <header class="top"><div class="top-row">
   {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon name="back" /></button>}{left}
-  <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}</div>{children}</header>;
+  <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}{mine && <Mine />}</div>{children}</header>;
 // One league screen: header, tabs, then the page. `notice` is whatever the league needs to say first.
 // `plain` leaves out the ballpark, for the draft room and commissioner pages where people are busy.
 export const Shell = ({ ctx, top, tabs, plain, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main>{!plain && <Ballpark />}</>;
 // Every icon in the app: 24 by 24, drawn with one line weight. Never type a symbol such as an arrow or a star,
 // because phones draw those differently.
 const ICONS = {
-  league: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3.5 5M17 6h3c0 3-1 4.5-3.5 5M12 14v4M8 20h8M9.5 18h5', // trophy
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', standings: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3.5 5M17 6h3c0 3-1 4.5-3.5 5M12 14v4M8 20h8M9.5 18h5', league: 'M6 3v18M6 4l14 5-14 5', // trophy, pennant
   team: 'M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z', // jersey
   players: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21',
-  recent: 'M3 6h18v12H3zM12 6v12M7.5 9.5v5M15 9.5h3v5h-3z', // scoreboard
-  draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', more: 'M4 7h16M4 12h16M4 17h16',
+  draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20c.5-4 3.5-5.5 7.5-5.5s7 1.5 7.5 5.5',
+  open: 'M6 9l6 6 6-6', check: 'M5 12.5l4.5 4.5L19 7.5',
   bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.05 5.9L12 16.9 6.75 19.7 7.8 13.8 3.5 9.7l5.9-.8z',
   back: 'M15 5l-7 7 7 7', go: 'M9 6l6 6-6 6', out: 'M8 16L17 7M9 7h8v8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',

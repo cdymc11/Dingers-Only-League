@@ -8,5 +8,5 @@ export const firebaseConfig = {
 };
 // Written by .github/workflows/stats.yml to the repo's "data" branch.
 export const STATS_URL = import.meta.env.VITE_STATS_URL || 'https://raw.githubusercontent.com/cdymc11/Dingers-Only-League/data';
-// Paste a donation link here (Buy Me a Coffee, Venmo, ...) and a Support row appears under More.
+// Paste a donation link here (Buy Me a Coffee, Venmo, ...) and a Support row appears under League.
 export const DONATE_URL = '';

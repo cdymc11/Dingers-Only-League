@@ -3,15 +3,14 @@ import * as db from '../db.js';
 import { DONATE_URL } from '../config.js';
 import { history, losingText } from '../lib/scoring.js';
 import { Badge, Btn, Icon, Confirm, Empty, Loading, Seg, Shell, Top, plural, share, shortDate } from '../ui.jsx';
-import { LeagueTabs } from './season.jsx';
+import { RankTabs } from './season.jsx';
 
 const go = (p) => { location.hash = p; };
 
-export function More({ ctx }) {
-  const rows = [ctx.isCommish && ['commish', 'Commissioner', 'Scoring, rosters, moves and teams'], ['people', 'Invite and members', plural(ctx.members.length, 'person').replace('persons', 'people')], ['rules', 'Rules', 'How this league works'], ctx.drafting ? ['recent', 'Scores', 'Today’s games'] : ['draft', 'Draft', 'Every pick']].filter(Boolean);
-  return <Shell ctx={ctx} top={<Top title="More" sub={ctx.league.name} />}><section><ul class="list card flush">{rows.map(([k, t, s]) => <li key={k}><a class="nav-row" href={`#/l/${ctx.id}/${k}`}><span class="who"><b>{t}</b><small>{s}</small></span><Icon name="go" /></a></li>)}</ul>
-    <ul class="list card flush"><li><a class="nav-row" href="#/alerts"><b>Notifications</b><Icon name="go" /></a></li><li><a class="nav-row" href="#/"><b>Switch league</b><Icon name="go" /></a></li><li><a class="nav-row" href="#/account"><b>Account</b><Icon name="go" /></a></li>
-      {DONATE_URL && <li><a class="nav-row" href={DONATE_URL} target="_blank" rel="noopener"><b>Support Dingers Only</b><Icon name="out" /></a></li>}</ul>
+export function LeaguePage({ ctx }) {
+  const rows = [['moves', 'All moves', 'Every roster change'], !ctx.drafting && ['draft', 'Draft', 'Every pick'], ['rules', 'Rules', 'How this league works'], ['people', 'Members and invites', plural(ctx.members.length, 'person').replace('persons', 'people')], ctx.isCommish && ['commish', 'Commissioner', 'Settings, teams and moves']].filter(Boolean);
+  return <Shell ctx={ctx} top={<Top mine title="League" sub={ctx.league.name} />}><section><ul class="list card flush">{rows.map(([k, t, s]) => <li key={k}><a class="nav-row" href={`#/l/${ctx.id}/${k}`}><span class="who"><b>{t}</b><small>{s}</small></span><Icon name="go" /></a></li>)}</ul>
+    {DONATE_URL && <ul class="list card flush"><li><a class="nav-row" href={DONATE_URL} target="_blank" rel="noopener"><b>Support Dingers Only</b><Icon name="out" /></a></li></ul>}
     <p class="muted center">Not affiliated with Major League Baseball.</p></section></Shell>;
 }
 
@@ -20,7 +19,7 @@ export function History({ ctx }) {
   const [span, setSpan] = useState('season');
   const [pick, setPick] = useState(null);
   const [at, setAt] = useState(null);
-  const wrap = (x) => <Shell ctx={ctx} top={<Top title="History" sub={ctx.league.name} />} tabs={<LeagueTabs ctx={ctx} on="history" />}>{x}</Shell>;
+  const wrap = (x) => <Shell ctx={ctx} top={<Top mine title="Standings" sub={ctx.league.name} />} tabs={<RankTabs ctx={ctx} on="history" />}>{x}</Shell>;
   if (!stats) return wrap(<Loading />);
   const start = settings.startDate > stats.seasonStart ? settings.startDate : stats.seasonStart;
   const end = today < stats.seasonEnd ? today : stats.seasonEnd;
@@ -71,7 +70,7 @@ export function People({ ctx }) {
   const [out, setOut] = useState(null);
   const url = `${location.origin}/#/join/${ctx.league.inviteCode}`;
   const me = ctx.user.uid;
-  return <Shell ctx={ctx} top={<Top title="Invite and members" sub={ctx.league.name} back />}><section><div class="card"><p class="code">{ctx.league.inviteCode}</p><p class="muted">Anyone with this code or link can join.</p><Btn kind="primary wide" onClick={() => share(`Join ${ctx.league.name} on Dingers Only`, url)}>Share invite link</Btn></div>
+  return <Shell ctx={ctx} top={<Top title="Members and invites" sub={ctx.league.name} back />}><section><div class="card"><p class="code">{ctx.league.inviteCode}</p><p class="muted">Anyone with this code or link can join.</p><Btn kind="primary wide" onClick={() => share(`Join ${ctx.league.name} on Dingers Only`, url)}>Share invite link</Btn></div>
     <h3 class="sub">Members</h3><ul class="list card flush">{ctx.members.map((m) => { const boss = m.id === ctx.league.ownerUid; return <li key={m.id} class="prow"><Badge team={ctx.teamOf[m.teamId]} /><div class="who"><b>{m.name}</b><small>{[ctx.teamOf[m.teamId]?.name || 'No team yet', boss && 'Commissioner'].filter(Boolean).join(', ')}</small></div>
       {!boss && (ctx.isCommish || m.id === me) && <Btn kind="mini" onClick={() => setOut(m)}>{m.id === me ? 'Leave' : 'Remove'}</Btn>}</li>; })}</ul>
     {out && <Confirm danger title={out.id === me ? 'Leave this league?' : `Remove ${out.name}?`} action={out.id === me ? 'Leave' : 'Remove'} text="The team and its players stay, so someone else can take it over." onClose={() => setOut(null)} onYes={async () => { if (out.id === me) go('/'); await db.leaveLeague(ctx.id, out.id); }} />}
