@@ -1,3 +1,4 @@
+import { Ballpark } from '../ballpark.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import * as push from '../push.js';
 import { Btn, Loading, Seg, Top, useSave } from '../ui.jsx';
@@ -24,5 +25,5 @@ export function Alerts() {
       {on ? <><p class="note ok">On for this phone. If you just turned it on, a confirmation arrives within an hour or two.</p><Btn kind="wide" busy={busy} onClick={async () => { await run(push.turnOff, 'Notifications off'); check(); }}>Turn off</Btn></>
         : <Btn kind="primary wide" busy={busy} onClick={async () => { await run(() => push.turnOn(mode), 'Notifications on'); check(); }}>{busy ? 'Turning on…' : 'Turn on notifications'}</Btn>}
       <p class="muted">Alerts usually run 5 to 30 minutes behind the game, sometimes longer. Turn them on separately on each phone you use.</p></div>}
-  </main></>;
+  </main><Ballpark /></>;
 }

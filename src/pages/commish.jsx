@@ -6,7 +6,7 @@ import { MoveLog } from './more.jsx';
 
 export function Commish({ ctx, arg, sub }) {
   const [tab, setTab] = useState(arg === 'moves' ? 'moves' : 'settings');
-  const wrap = (x, tabs) => <Shell ctx={ctx} tabs={tabs} top={<Top title="Commissioner" sub={ctx.league.name} back />}>{x}</Shell>;
+  const wrap = (x, tabs) => <Shell plain ctx={ctx} tabs={tabs} top={<Top title="Commissioner" sub={ctx.league.name} back />}>{x}</Shell>;
   if (!ctx.isCommish) return wrap(<Empty title="Commissioner only">Ask your commissioner to make league changes.</Empty>);
   return wrap(<>
     {/* Settings stays loaded, so half-typed changes survive a look at another tab. */}

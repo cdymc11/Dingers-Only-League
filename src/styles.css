@@ -5,6 +5,7 @@
   --ink: #151515; --dim: #645f56; --bg: #faf8f3; --card: #fff; --cream: #f2e6cb; --cream-dim: #554b38; --tint: #faf5e9;
   --navy: #1d3557; --red: #b3202c; --line: #e9e4d9; --edge: #8a816d; --fill: #cfc8b8; --paper: #e6e0d2;
   --pink: #fdeaed; --pink-line: #efb3bd; --warn: #fff6da; --warn-line: #e6cf8a; --scrim: #1a1408a6;
+  --grass: #7f9d6b; --mowed: #8aa876; --clay: #c99a6b; --stands: #dfd3b6; /* the ballpark only */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --gutter: var(--s4); --pad: var(--s3); /* screen edge to card, card edge to its contents */
   --r: 8px; --r-pill: 22px; --r-sheet: 16px; --tap: 44px; --row: 56px; --nav: 64px;
@@ -44,6 +45,9 @@ ul, ol { list-style: none; padding: 0; }
 .subtabs :focus-visible, .seg :focus-visible { outline-offset: -3px; } .seg [aria-pressed=true]:focus-visible { outline-color: var(--cream); }
 
 .page, .gate { max-width: 640px; margin: 0 auto; padding: var(--s4) var(--gutter) calc(var(--s6) + var(--safe-b)); } .gate { max-width: 440px; } .league { padding-bottom: calc(var(--nav) + var(--s6) + var(--safe-b)); }
+/* The ballpark ends every page except the draft and commissioner ones. Short pages push it down to the menu. */
+#app { display: flex; flex-direction: column; min-height: 100dvh; } .page, .gate { width: 100%; }
+:is(.page, .gate):has(+ .ballpark) { padding-bottom: var(--s4); } .ballpark { margin-top: auto; background: linear-gradient(to top, var(--grass) 50%, transparent 50%); padding-bottom: var(--safe-b); } .league + .ballpark { padding-bottom: calc(var(--nav) + var(--safe-b)); } .ballpark svg { display: block; width: 100%; height: 300px; }
 section, .page, .gate, form, .card, .picker { display: flex; flex-direction: column; gap: var(--s3); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: var(--pad); } .card.flush { padding: 0; overflow: hidden; gap: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; padding: var(--pad); } .card-head + .list { border-top: 1px solid var(--line); }
@@ -108,7 +112,7 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 .chart path { fill: none; stroke-width: 2.2; stroke-linejoin: round; } path.rest { stroke: var(--fill); stroke-width: 1.3 !important; } path.rival { stroke: var(--red); } path.me { stroke: var(--navy); } circle.me { fill: var(--navy); stroke: var(--card); stroke-width: 2; } circle.rival { fill: var(--red); stroke: var(--card); stroke-width: 2; }
 .key { width: 16px; height: 4px; border-radius: var(--s1); background: var(--fill); flex: none; } .key.me { background: var(--navy); } .key.rival { background: var(--red); }
 .empty { text-align: center; padding: var(--s6) var(--s4); display: flex; flex-direction: column; gap: var(--s2); } .empty p { color: var(--dim); }
-.loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s4); color: var(--dim); } .ball { width: 30px; height: 30px; border-radius: 50%; background: var(--card); border: 2px solid var(--red); animation: hop .7s cubic-bezier(.3,0,.7,1) infinite alternate; }
+.loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s4); color: var(--dim); } .page:has(+ .ballpark) .loading { min-height: 36vh; } .ball { width: 30px; height: 30px; border-radius: 50%; background: var(--card); border: 2px solid var(--red); animation: hop .7s cubic-bezier(.3,0,.7,1) infinite alternate; }
 .sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 640px; max-height: min(92dvh, 100dvh - var(--safe-t) - 8px); color: inherit; background: var(--card); border-radius: var(--r-sheet) var(--r-sheet) 0 0; overflow-y: auto; overscroll-behavior: contain; } .sheet::backdrop { background: var(--scrim); } .sheet[open] { animation: rise .2s ease-out; }
 .sheet-in { padding: 0 var(--gutter) calc(var(--s5) + var(--safe-b)); display: flex; flex-direction: column; gap: var(--s3); } .sheet header { position: sticky; top: 0; z-index: 1; background: var(--cream); display: flex; align-items: center; gap: var(--s2); margin: 0 calc(var(--gutter) * -1) var(--s1); padding: var(--s2) var(--gutter); } .sheet header > div { flex: 1; min-width: 0; } .sheet header h2 { font-size: var(--t4); } .sheet header p { color: var(--cream-dim); font-size: var(--t6); } .sheet header .face { background: var(--bg); } .x { width: var(--tap); height: var(--tap); display: grid; place-items: center; margin-right: var(--hang); flex: none; } .sheet > .sheet-in > .list .prow, .sheet > .sheet-in > .list li { padding-inline: 0; }
 .toast-wrap { border: 0; padding: 0; margin: 0 auto; width: auto; height: auto; background: none; color: inherit; position: fixed; inset: auto var(--gutter) calc(var(--nav) + var(--s4) + var(--safe-b)); z-index: 20; justify-content: center; pointer-events: none; } .toast-wrap:popover-open { display: flex; } .toast { background: var(--ink); color: var(--card); font-weight: 600; border-radius: var(--r); padding: var(--s3) var(--s4); max-width: 480px; } .toast.bad { background: var(--red); }

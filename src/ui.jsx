@@ -1,3 +1,4 @@
+import { Ballpark } from './ballpark.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { friendly } from './db.js';
 import { LOGOS, logoOf } from './lib/logos.js';
@@ -70,7 +71,8 @@ export const Top = ({ title, sub, back, left, right, children }) => <header clas
   {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon name="back" /></button>}{left}
   <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}</div>{children}</header>;
 // One league screen: header, tabs, then the page. `notice` is whatever the league needs to say first.
-export const Shell = ({ ctx, top, tabs, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main></>;
+// `plain` leaves out the ballpark, for the draft room and commissioner pages where people are busy.
+export const Shell = ({ ctx, top, tabs, plain, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main>{!plain && <Ballpark />}</>;
 // Every icon in the app: 24 by 24, drawn with one line weight. Never type a symbol such as an arrow or a star,
 // because phones draw those differently.
 const ICONS = {

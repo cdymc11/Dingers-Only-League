@@ -1,3 +1,4 @@
+import { Ballpark } from '../ballpark.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { baseballToday } from '../lib/mlb.js';
@@ -44,7 +45,7 @@ export function Welcome({ invite, onUser }) {
         {mode !== 'up' && <button type="button" onClick={() => { setMode('up'); setErr(''); }}>Create an account</button>}
         {mode === 'in' && <button type="button" onClick={() => { setMode('reset'); setErr(''); }}>Forgot password</button>}
       </div>
-    </form></main></>;
+    </form></main><Ballpark /></>;
 }
 
 export function Join({ code }) {
@@ -56,7 +57,7 @@ export function Join({ code }) {
     {inv ? <><h2>Join {inv.name}?</h2><p>You’ll pick your team next.</p>
       <Btn kind="primary wide" busy={busy} onClick={() => run(async () => go(`/l/${await db.joinLeague(db.cleanCode(code))}/overview`))}>Join league</Btn></>
       : <><h2>This invite isn’t active</h2><p>Your commissioner may have reset it. Ask them for a new link.</p></>}
-    <Btn kind="wide" onClick={() => go('/')}>Go to my leagues</Btn></div></main></>;
+    <Btn kind="wide" onClick={() => go('/')}>Go to my leagues</Btn></div></main><Ballpark /></>;
 }
 
 export function Home({ user, leagues }) {
@@ -68,7 +69,7 @@ export function Home({ user, leagues }) {
     <div class="row-btns"><Btn kind="primary" onClick={() => setSheet('new')}>Start a league</Btn><Btn onClick={() => setSheet('join')}>Join with a code</Btn></div>
     {sheet === 'new' && <NewLeague onClose={() => setSheet(null)} />}
     {sheet === 'join' && <JoinCode onClose={() => setSheet(null)} />}
-  </main></>;
+  </main><Ballpark /></>;
 }
 
 function JoinCode({ onClose }) {
@@ -107,5 +108,5 @@ export function Account({ user, leagues, onRename }) {
       <p>This removes you from every league and can’t be undone. Your teams stay so someone else can take over.</p>
       {db.hasPassword() ? <Field label="Enter your password to confirm"><input type="password" required autocomplete="current-password" value={pw} onInput={(e) => setPw(e.target.value)} /></Field> : <p class="muted">Google will ask you to confirm it’s you.</p>}
       <button class="btn danger wide" disabled={busy}>{busy ? 'Deleting…' : 'Delete account'}</button></form></Sheet>}
-  </main></>;
+  </main><Ballpark /></>;
 }

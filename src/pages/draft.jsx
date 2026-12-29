@@ -75,7 +75,7 @@ export function Draft({ ctx }) {
   if (!draft || draft.status === 'setup') {
     // The same tabs as the live draft, so nothing moves on draft day.
     const tabs = [isCommish && ['setup', 'Set up'], ['all', 'Players'], ['queue', `Queue (${ctx.queue.filter((x) => !ctx.taken.has(x.id)).length})`]].filter(Boolean);
-    const wrap = (title, sub, x) => <Shell ctx={ctx} top={<Top title={title} sub={sub} />} tabs={ctx.myTeam && <Seg under label="View" value={tab} onChange={setTab} options={tabs} />}>{x}</Shell>;
+    const wrap = (title, sub, x) => <Shell plain ctx={ctx} top={<Top title={title} sub={sub} />} tabs={ctx.myTeam && <Seg under label="View" value={tab} onChange={setTab} options={tabs} />}>{x}</Shell>;
     if (isCommish) return wrap('Draft', league.name, <section>{tab !== 'setup' && ctx.myTeam ? <Prep ctx={ctx} view={tab} /> : <Setup ctx={ctx} />}</section>);
     return wrap('Get ready to draft', league.name, <section><p class="muted">Your commissioner starts the draft. Until then, star the players you want and put them in order.</p>{ctx.myTeam && <Prep ctx={ctx} view={tab} />}</section>);
   }
@@ -130,7 +130,7 @@ function Room({ ctx }) {
   const top = done ? <Top title="Draft complete" sub={`${draft.order.length} picks are in. Good luck.`} back />
     : <Top title={myTurn ? 'You’re on the clock' : `${up?.name || 'A removed team'} is up`} sub={`Round ${Math.floor(draft.current / n) + 1}, pick ${(draft.current % n) + 1}${draft.status === 'paused' ? ', paused' : ''}`} right={<Countdown draft={draft} />}>
       <ol class="strip" ref={strip}>{lineup.map(({ t, i }) => <li key={i} data-now={i === draft.current ? '' : undefined} class={i === draft.current ? 'now' : ''}><Badge team={teamOf[t]} /><b>{t === myTeam?.id ? 'You' : teamOf[t]?.name || 'Removed'}</b><small>{picked.get(i)?.name.split(' ').slice(1).join(' ') || (i === draft.current ? 'Now' : `Pick ${i + 1}`)}</small></li>)}</ol></Top>;
-  return <Shell ctx={ctx} top={top} tabs={!done && <Seg under label="View" value={view} onChange={setView} options={[['pick', 'Players'], myTeam && ['queue', `Queue (${inQueue})`], ['board', 'Board']].filter(Boolean)} />}><section>
+  return <Shell plain ctx={ctx} top={top} tabs={!done && <Seg under label="View" value={view} onChange={setView} options={[['pick', 'Players'], myTeam && ['queue', `Queue (${inQueue})`], ['board', 'Board']].filter(Boolean)} />}><section>
     {!done && <p class="muted" aria-live="polite">{myTurn ? `Pick a player. ${left(upId, 'hr')} HR and ${left(upId, 'hbp')} HBP to go.` : nextMine > 0 ? `You pick in ${nextMine}.` : isCommish ? `You can pick for ${up?.owner || 'them'}.` : 'Watching live.'}</p>}
     {isCommish && <div class="row-btns tight">{!done && <Btn kind="mini" busy={busy} onClick={() => run(() => db.setDraft(id, { status: draft.status === 'paused' ? 'active' : 'paused' }))}>{draft.status === 'paused' ? 'Resume' : 'Pause'}</Btn>}
       {!done && <Btn kind="mini" onClick={() => setClock({ pickSeconds: draft.pickSeconds || 0, autoPick: !!draft.autoPick })}>Timer</Btn>}

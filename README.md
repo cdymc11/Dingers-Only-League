@@ -38,6 +38,9 @@ Everything lives at the top of `src/styles.css`, and `tests/design.test.mjs` fai
 - **Sizes:** at least 44 high for anything you tap, 56 for a list row. Rows and column headings use the same gaps, so they line up.
 - **Details** under a name are separated by commas. A menu item and the page it opens have the same name.
 
+- **Ballpark:** `src/ballpark.jsx` ends every page except the draft room and commissioner pages, where people are busy.
+  Its greens and clay are only for the drawing.
+
 ## Commands
 
     npm install
