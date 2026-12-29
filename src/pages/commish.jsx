@@ -63,7 +63,7 @@ function EditTeam({ ctx, team, locked, onClose }) {
   const [ask, setAsk] = useState(null);
   const [busy, run] = useSave();
   const mine = rosterOrder(ctx.spots.filter((s) => s.teamId === team.id), ctx.moves).sort((a, b) => (a.type === b.type ? 0 : a.type === 'hr' ? -1 : 1));
-  if (add) return <Sheet title={`Add ${add === 'hr' ? 'an HR' : 'an HBP'} player`} onClose={() => setAdd(null)}><p class="muted">Counts from the start of the season. To swap a player partway through, use Moves.</p><PlayerPicker stats={ctx.stats} taken={ctx.taken} type={add} onPick={(p) => run(() => db.rosterAdd(ctx.id, p, team.id, add), `${p.name} added`).then((ok) => ok && setAdd(null))} /></Sheet>;
+  if (add) return <Sheet title={`Add ${add === 'hr' ? 'an HR' : 'an HBP'} player`} onClose={() => setAdd(null)}><p class="muted">Counts from the start of the season. To swap a player partway through, use Make moves.</p><PlayerPicker stats={ctx.stats} taken={ctx.taken} type={add} onPick={(p) => run(() => db.rosterAdd(ctx.id, p, team.id, add), `${p.name} added`).then((ok) => ok && setAdd(null))} /></Sheet>;
   if (ask) return <Confirm {...ask} danger onClose={() => setAsk(null)} />;
   return <Sheet title={team.name} onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); run(() => db.saveTeam(ctx.id, team.id, { name: name.trim(), adjustment: Number(adj) || 0, adjustNote: note.trim() }), 'Team saved'); }}>

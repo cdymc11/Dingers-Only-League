@@ -28,6 +28,12 @@ export function countBetween(stats, playerId, from, until, through) {
   return { hr, hbp };
 }
 
+// A player can be on many teams in a season, but never on two for the same day. Finds a stint that shares a day
+// with a new one that starts on `from` (null means the start of the season) and hasn't ended. The latest one if there are several.
+export const clash = (spots, playerId, from) => spots
+  .filter((s) => s.playerId === playerId && (!s.droppedOn || ((!from || from < s.droppedOn) && !(s.addedOn >= s.droppedOn))))
+  .sort((a, b) => ((a.droppedOn || '9') < (b.droppedOn || '9') ? 1 : -1))[0] || null;
+
 const later = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
 
 export function spotCount(spot, stats, settings, { since, through } = {}) {

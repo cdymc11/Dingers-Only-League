@@ -11,6 +11,8 @@ See README.md for the layout and commands.
 ## Design decisions
 - Scores are always computed from dated events (`stats.events[id] = [[day, hr, hbp]]`). Never store running totals or
   baselines: that caused the old app's dropped-player bugs. A player counts from `addedOn` (inclusive) to `droppedOn` (exclusive).
+- A player can score for several teams in a season, never for two on the same day. Every way onto a roster (move, undo, add) goes through
+  `mustNotOverlap` in `src/db.js`. Keep it that way for any new one.
 - An active player's document id is `p<mlbId>`, so nobody can be on two teams. Dropped players are `x<mlbId>_<moveId>`.
 - Draft picks are transactions checked by the rules: right turn, right team, open slot.
 - People join through `invites/{code}`. Emails are never stored in Firestore.

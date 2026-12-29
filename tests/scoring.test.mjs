@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot, last30, latest, byMonth } from '../src/lib/scoring.js';
+import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot, last30, latest, byMonth, clash } from '../src/lib/scoring.js';
 import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
@@ -22,6 +22,21 @@ test('dropped player freezes; added player starts from zero on the move date', (
   assert.equal(spotCount(inn, stats, S), 4);
   const later = mergeDay(stats, '2027-09-01', { 1: [9, 0] });
   assert.equal(spotCount(out, later, S), 1);
+});
+test('one player, two teams: every homer counts once, for whoever had the player that day', () => {
+  const run = (...spots) => spots.map((x) => spotCount(x, stats, S)), t1 = spot(1, 'a', 'hr', { droppedOn: '2027-06-10' });
+  assert.deepEqual(run(t1, spot(1, 'b', 'hr', { addedOn: '2027-06-10' })), [1, 3], 'the day of the move belongs to the new team');
+  assert.deepEqual(run(t1, spot(1, 'b', 'hr', { addedOn: '2027-06-20' })), [1, 1], 'homers with nobody count for nobody');
+  assert.deepEqual(run(t1, spot(1, 'b', 'hr', { addedOn: '2027-06-10', droppedOn: '2027-07-01' }), spot(1, 'a', 'hr', { addedOn: '2027-07-01' })), [1, 2, 1], 'back to the first team');
+});
+test('overlapping stints are caught', () => {
+  const t1 = spot(1, 'a', 'hr', { droppedOn: '2027-06-10' }), t2 = spot(1, 'b', 'hr', { addedOn: '2027-06-10', droppedOn: '2027-07-01' });
+  assert.equal(clash([t1], 1, '2027-06-10'), null, 'same-day switch');
+  assert.equal(clash([t1], 1, '2027-06-09'), t1, 'pickup dated too early');
+  assert.equal(clash([t1], 1, null), t1, 'added from the start of the season');
+  assert.equal(clash([t1, t2], 1, null), t2, 'names the latest team');
+  assert.equal(clash([t1], 2, null), null, 'other players do not matter');
+  assert.equal(clash([spot(1, 'a', 'hr', { addedOn: '2027-06-10', droppedOn: '2027-06-10' })], 1, null), null, 'a stint with no days in it');
 });
 test('HR players score only HR, HBP players only HBP', () => {
   assert.deepEqual(teamTotal({ id: 'a' }, [spot(1, 'a'), spot(3, 'a', 'hbp')], stats, S), { hr: 4, hbp: 3, adj: 0, points: 7 });

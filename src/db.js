@@ -6,11 +6,11 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-  onSnapshot, writeBatch, runTransaction, serverTimestamp,
+  onSnapshot, query, where, getDocsFromServer, writeBatch, runTransaction, serverTimestamp,
 } from 'firebase/firestore';
 import { firebaseConfig } from './config.js';
 import { LOGO_KEYS, freeLogo, logoColor } from './lib/logos.js';
-import { DEFAULT_SETTINGS, DEFAULT_RULES, buildOrder } from './lib/scoring.js';
+import { DEFAULT_SETTINGS, DEFAULT_RULES, addDays, buildOrder, clash } from './lib/scoring.js';
 
 const EMU = !!import.meta.env.VITE_EMULATORS;
 const app = initializeApp(EMU ? { ...firebaseConfig, projectId: 'demo-dingers' } : firebaseConfig);
@@ -236,31 +236,53 @@ async function mustBeFree(tx, id, player, ignore) {
   const s = await tx.get(L(id, 'players', 'p' + player.id));
   if (s.exists() && s.id !== ignore) throw new Error(`${player.name} is already on a team.`);
 }
-export const rosterAdd = (id, player, teamId, type) => runTransaction(db, async (tx) => {
-  await mustBeFree(tx, id, player);
-  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type, { at: Date.now() }));
-});
+// No homer may count for two teams. Asks the server for the player's other stints, so an old page can't slip one through.
+// `then` turns the clashing stint into what to do about it.
+const day = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+async function mustNotOverlap(id, player, from, then, ignore) {
+  const all = (await getDocsFromServer(query(Lc(id, 'players'), where('playerId', '==', player.id)))).docs;
+  const s = clash(all.filter((x) => x.id !== ignore).map((x) => x.data()), player.id, from);
+  if (!s) return;
+  if (!s.droppedOn) throw new Error(`${player.name} is already on a team.`);
+  const team = (await getDoc(L(id, 'teams', s.teamId))).data()?.name || 'another team';
+  throw new Error(`${player.name} was on ${team} through ${day(addDays(s.droppedOn, -1))}. ${then(day(s.droppedOn))}`);
+}
+export async function rosterAdd(id, player, teamId, type) {
+  await mustNotOverlap(id, player, null, (d) => `Use Make moves instead, starting ${d} or later.`);
+  return runTransaction(db, async (tx) => {
+    await mustBeFree(tx, id, player);
+    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type, { at: Date.now() }));
+  });
+}
 export const rosterRemove = (id, spotId) => deleteDoc(L(id, 'players', spotId));
 
-export const makeMove = (id, { team, out, player, date }) => runTransaction(db, async (tx) => {
-  await mustBeFree(tx, id, player);
-  const m = rid();
-  const old = await tx.get(L(id, 'players', out.id));
-  if (!old.exists()) throw new Error(`${out.name} is no longer on this team.`);
-  tx.delete(old.ref);
-  tx.set(L(id, 'players', `x${out.playerId}_${m}`), { ...old.data(), droppedOn: date });
-  tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, team.id, out.type, { addedOn: date }));
-  tx.set(L(id, 'moves', m), { teamId: team.id, date, type: out.type, out: { id: out.playerId, name: out.name }, in: { id: player.id, name: player.name }, createdAt: Date.now() });
-});
-export const undoMove = (id, m) => runTransaction(db, async (tx) => {
-  const added = await tx.get(L(id, 'players', 'p' + m.in.id));
-  const gone = await tx.get(L(id, 'players', `x${m.out.id}_${m.id}`));
-  await mustBeFree(tx, id, m.out);
-  if (!gone.exists() || !added.exists() || added.data().teamId !== m.teamId) throw new Error('This team has moved again since. Undo the newer move first.');
-  tx.delete(added.ref); tx.delete(gone.ref);
-  tx.set(L(id, 'players', 'p' + m.out.id), { ...gone.data(), droppedOn: null });
-  tx.delete(L(id, 'moves', m.id));
-});
+export async function makeMove(id, { team, out, player, date }) {
+  if (out.addedOn && date < out.addedOn) throw new Error(`${out.name} joined ${team.name} on ${day(out.addedOn)}. Pick that day or later.`);
+  await mustNotOverlap(id, player, date, (d) => `Pick ${d} or later.`);
+  return runTransaction(db, async (tx) => {
+    await mustBeFree(tx, id, player);
+    const m = rid();
+    const old = await tx.get(L(id, 'players', out.id));
+    if (!old.exists()) throw new Error(`${out.name} is no longer on this team.`);
+    tx.delete(old.ref);
+    tx.set(L(id, 'players', `x${out.playerId}_${m}`), { ...old.data(), droppedOn: date });
+    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, team.id, out.type, { addedOn: date }));
+    tx.set(L(id, 'moves', m), { teamId: team.id, date, type: out.type, out: { id: out.playerId, name: out.name }, in: { id: player.id, name: player.name }, createdAt: Date.now() });
+  });
+}
+export async function undoMove(id, m) {
+  const old = `x${m.out.id}_${m.id}`, was = await getDoc(L(id, 'players', old));
+  if (was.exists()) await mustNotOverlap(id, m.out, was.data().addedOn, (d) => `Undoing this would count those days twice. Make a new move instead, starting ${d} or later.`, old);
+  return runTransaction(db, async (tx) => {
+    const added = await tx.get(L(id, 'players', 'p' + m.in.id));
+    const gone = await tx.get(L(id, 'players', `x${m.out.id}_${m.id}`));
+    await mustBeFree(tx, id, m.out);
+    if (!gone.exists() || !added.exists() || added.data().teamId !== m.teamId || added.data().addedOn !== m.date) throw new Error('This team has moved again since. Undo the newer move first.');
+    tx.delete(added.ref); tx.delete(gone.ref);
+    tx.set(L(id, 'players', 'p' + m.out.id), { ...gone.data(), droppedOn: null });
+    tx.delete(L(id, 'moves', m.id));
+  });
+}
 
 // ---- Draft ----------------------------------------------------------------
 const draftRef = (id) => L(id, 'draft', 'state');

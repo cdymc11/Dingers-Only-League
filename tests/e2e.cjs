@@ -123,6 +123,19 @@ const team = (a, s) => ({ team: { abbreviation: a }, score: s });
     { const hrs = await boss.locator('ul.list').first().locator('.who b').allInnerTexts(); assert.equal(hrs[0], 'Ace Hammer', 'first pick stays first'); assert.equal(hrs.at(-1), 'Hank Yardley', 'new player is last: ' + hrs); }
     await boss.goto(base + 'commish'); await btn(boss, 'Make moves').click(); await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText('No moves yet').waitFor();
     await boss.goto(base + 'standings'); assert.equal(await pts(boss, 'Team 1'), expect, 'undo restores');
+    step = 'one player, two teams'; const t3 = await pts(boss, 'Team 3'); await boss.goto(base + 'commish'); await btn(boss, 'Make moves').click();
+    const swap = async (team, out, day, inn) => { await boss.locator('select').first().selectOption({ label: team }); await boss.getByLabel('Dropping').selectOption(out); await boss.getByLabel('Takes effect').fill(day); await btn(boss, `Add ${inn}`).click(); await btn(boss, 'Make the move').click(); };
+    const gone = () => boss.locator('dialog').waitFor({ state: 'detached' });
+    await swap('Team 1', { label: 'Ace Hammer (HR)' }, iso(-3), 'Hank Yardley'); await gone();
+    await swap('Team 3', { index: 1 }, iso(-5), 'Ace Hammer'); await boss.getByText(/Ace Hammer was on Team 1 through .* Pick .* or later/).waitFor(); await shot(boss, '11a-overlap'); await btn(boss, 'Cancel').click();
+    await boss.getByLabel('Takes effect').fill(iso(-3)); await btn(boss, 'Add Ace Hammer').click(); await btn(boss, 'Make the move').click(); await gone();
+    await swap('Team 3', { label: 'Ace Hammer (HR)' }, iso(-4), 'Obi Slugger'); await boss.getByText(/Ace Hammer joined Team 3 on/).waitFor(); await btn(boss, 'Cancel').click();
+    await boss.getByLabel('Takes effect').fill(iso(-1)); await btn(boss, 'Add Obi Slugger').click(); await btn(boss, 'Make the move').click(); await gone();
+    await btn(boss, 'Undo Hank Yardley for Ace Hammer').click(); await btn(boss, 'Undo move').click(); await boss.getByText(/Ace Hammer was on Team 3 through .* count those days twice/).waitFor(); await btn(boss, 'Cancel').click();
+    await btn(boss, 'Teams').click(); await btn(boss, /^.*Team 1/).click(); await btn(boss, 'Add HR player').click(); await btn(boss, 'Add Ace Hammer').click(); await boss.getByText(/Ace Hammer was on Team 3 .* Use Make moves instead/).waitFor(); await btn(boss, 'Close').click(); await btn(boss, 'Close').click();
+    await boss.goto(base + 'standings'); await boss.waitForTimeout(300); assert.equal(await pts(boss, 'Team 1'), moved, 'team 1 keeps only its own days');
+    await boss.goto(base + 'commish'); await btn(boss, 'Make moves').click(); for (const n of [/^Undo Obi Slugger/, /^Undo Ace Hammer for/, /^Undo Hank Yardley/]) { await btn(boss, n).click(); await btn(boss, 'Undo move').click(); await gone(); }
+    await boss.goto(base + 'standings'); await boss.waitForTimeout(300); assert.deepEqual([await pts(boss, 'Team 1'), await pts(boss, 'Team 3')], [expect, t3], 'undone in order');
 
     step = 'scoring change'; await boss.goto(base + 'commish'); await boss.getByLabel('Points per HR').fill('2'); await boss.getByLabel('1st', { exact: true }).check(); await boss.getByLabel('2nd', { exact: true }).uncheck(); await boss.getByLabel('3rd (last)').scrollIntoViewIfNeeded(); await shot(boss, '20-places'); await btn(boss, 'Save settings').click(); await btn(boss, 'Save changes').click(); await boss.locator('dialog').waitFor({ state: 'detached' });
     await btn(boss, 'Teams').click(); await btn(boss, /^.*Team 3/).click(); await boss.getByLabel('Score adjustment').fill('-3'); await boss.getByLabel('Reason').fill('Late to the draft'); await shot(boss, '13-commish-team'); await btn(boss, 'Save team').click(); await boss.getByText('Team saved').waitFor();
