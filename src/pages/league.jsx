@@ -23,6 +23,13 @@ export function League({ id, tab, arg, sub, user, leagues }) {
   const queueNow = useRef(null);
   const setQueue = (q) => { queueNow.current = q; showQueue(q); };
   const editQueue = async (teamId, fn) => { if (!queueNow.current) throw new Error('Your queue is still loading. Try again in a moment.'); const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
+  const onScreen = useRef(); onScreen.current = d.draft;
+  const watch = useRef(), step = d.draft?.status, inRoom = tab === 'draft';
+  useEffect(() => {
+    if (!step || step === 'done' || (step === 'setup' && !inRoom)) return;
+    const w = watch.current = db.keepDraftLive(id, () => onScreen.current, inRoom ? 5000 : 15000);
+    return () => { watch.current = null; w.stop(); };
+  }, [id, step, inRoom]);
   const { stats, games, error, live } = useStats(d.league?.season);
   const entry = leagues.find((l) => l.id === id);
   useEffect(() => { if (d.league && entry && entry.name !== d.league.name) db.syncName(id, d.league.name).catch(() => {}); }, [d.league?.name, entry?.name]);
@@ -39,7 +46,7 @@ export function League({ id, tab, arg, sub, user, leagues }) {
     return { id, league: { ...d.league, settings }, settings, draft: d.draft, members: d.members, moves: d.moves, teams, spots,
       teamOf: Object.fromEntries(teams.map((t) => [t.id, t])), myTeam: teams.find((t) => t.ownerUid === user.uid),
       taken: new Set(spots.filter((s) => !s.droppedOn).map((s) => s.playerId)),
-      isCommish: d.league.ownerUid === user.uid, queue: queue || [], queueReady: !!queue, editQueue, user, leagues, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
+      isCommish: d.league.ownerUid === user.uid, queue: queue || [], queueReady: !!queue, editQueue, checkDraft: () => watch.current?.soon(), user, leagues, stats, games, live, today: baseballToday(), openPlayer: setPlayer };
   }, [d, stats, games, live, user, queue, leagues]);
   useAutoDraft(ctx);
 

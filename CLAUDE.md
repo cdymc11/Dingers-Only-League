@@ -30,6 +30,9 @@ See README.md for the layout and commands.
   check it, including that it takes the top free player in that team's queue.
 - `queues/{teamId}` is private until that team's time is up. Read other teams' queues with `getQueue` (a transaction),
   never a plain `getDoc`: on a long-open page the rules see an old `request.time`.
+- Phones that sleep can lose the live connection silently: the screen freezes while transactions still work. `reconnect()` in
+  `src/db.js` runs when the app comes back, and `keepDraftLive` compares the draft with the server (every 5 seconds in the draft
+  room). `tests/deaf.js` copies the failure. Keep both.
 - Projections (`src/lib/projections.js`) use three seasons of MLB and minor-league stats, backtested on 2026. A third number
   means "if he plays regularly". Bump `PROJ_VERSION` when changing them.
 - The Google button only shows if Google is enabled in Firebase Authentication.

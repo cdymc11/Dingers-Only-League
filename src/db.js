@@ -6,7 +6,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-  onSnapshot, query, where, getDocsFromServer, writeBatch, runTransaction, serverTimestamp,
+  onSnapshot, query, where, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, disableNetwork, enableNetwork,
 } from 'firebase/firestore';
 import { firebaseConfig } from './config.js';
 import { LOGO_KEYS, freeLogo, logoColor } from './lib/logos.js';
@@ -21,6 +21,15 @@ if (EMU) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }
+
+// When a phone puts the app to sleep, the live connection can die without anyone noticing: the screen stops
+// updating, but saving still works because that uses its own requests. Off and on again opens a fresh one, and
+// every listener catches up. Unsent changes are kept.
+let mending;
+export const reconnect = () => (mending ||= disableNetwork(db).finally(() => enableNetwork(db)).finally(() => { mending = null; }));
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 2000) reconnect().catch(() => {}); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) reconnect().catch(() => {}); });
 
 const L = (id, ...rest) => doc(db, 'leagues', id, ...rest);
 const Lc = (id, name) => collection(db, 'leagues', id, name);
@@ -306,6 +315,30 @@ export function watchQueue(id, teamId, fn) {
 // and the rules then judge "is time up?" by when that connection started.
 export const getQueue = (id, teamId) => runTransaction(db, async (tx) => (await tx.get(L(id, 'queues', teamId))).data()?.items || []);
 export const saveQueue = (id, teamId, items) => setDoc(L(id, 'queues', teamId), { items: items.slice(0, 60).map(({ id, name, type, slot }) => ({ id, name, type, ...(slot ? { slot } : {}) })) });
+
+// While drafting, compare the screen with the server and reconnect if it has fallen behind. One mismatch can just be
+// an update on its way, so look twice. The read is a transaction because those don't use the live connection.
+const DRAFT_KEYS = ['status', 'current', 'lastPick', 'pickSeconds', 'autoPick'];
+export function keepDraftLive(id, onScreen, every) {
+  let timer, dead = false, behind = 0, turn = 0;
+  const later = (ms) => { clearTimeout(timer); if (!dead) timer = setTimeout(look, ms); };
+  const look = async () => {
+    const mine = ++turn; let next = every;
+    if (!document.hidden) {
+      try {
+        const real = await Promise.race([runTransaction(db, async (tx) => (await tx.get(draftRef(id))).data()), new Promise((_, no) => { setTimeout(no, 8000, new Error('slow')); })]);
+        const seen = onScreen();
+        if (dead || mine !== turn) return;
+        if (DRAFT_KEYS.every((k) => (real?.[k] ?? null) === (seen?.[k] ?? null))) behind = 0;
+        else if (++behind < 2) next = 1000;
+        else { behind = 0; next = 3000; await reconnect(); }
+      } catch { /* no signal: try again next time */ }
+    }
+    if (mine === turn) later(next);
+  };
+  later(every);
+  return { soon: () => { turn++; later(700); }, stop: () => { dead = true; clearTimeout(timer); } };
+}
 
 // Phone clocks can be off, so the countdown follows the server's.
 let skew = 0;

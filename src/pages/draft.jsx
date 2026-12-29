@@ -152,7 +152,7 @@ function Room({ ctx }) {
       : <Board {...{ draft, n, picked, teamOf, stats }} />}
     {pick && <Sheet title={pick.p.name} onClose={() => setPick(null)}>
       <p>{[stats?.players[pick.p.id]?.[1], `${stats?.prior[pick.p.id]?.[pick.type === 'hr' ? 0 : 1] || 0} ${pick.type.toUpperCase()} last season`, stats?.proj?.[pick.p.id] && `projected ${stats.proj[pick.p.id][pick.type === 'hr' ? 0 : 1]}`].filter(Boolean).join(', ')}.</p>
-      <Btn kind="primary wide" busy={busy} disabled={pick.at !== draft.current} onClick={async () => { await run(() => db.makePick(league, pick.p, pick.place, pick.at), `${pick.p.name} to ${teamOf[draft.order[pick.at]].name}`); setPick(null); setMyPicks((n) => n + 1); }}>{pick.at === draft.current ? `Draft for ${up.name} (${placeName(pick.place)})` : 'That pick was just made'}</Btn>
+      <Btn kind="primary wide" busy={busy} disabled={pick.at !== draft.current} onClick={async () => { await run(() => db.makePick(league, pick.p, pick.place, pick.at), `${pick.p.name} to ${teamOf[draft.order[pick.at]].name}`); ctx.checkDraft(); setPick(null); setMyPicks((n) => n + 1); }}>{pick.at === draft.current ? `Draft for ${up.name} (${placeName(pick.place)})` : 'That pick was just made'}</Btn>
     </Sheet>}
     {clock && <Sheet title="Draft timer" onClose={() => setClock(null)}><ClockFields f={clock} setF={setClock} /><p class="muted">The team on the clock gets a fresh turn when you save.</p><Btn kind="primary wide" busy={busy} onClick={async () => { if (await run(() => db.setDraft(id, clock), 'Timer saved')) setClock(null); }}>Save timer</Btn></Sheet>}
   </section></Shell>;
