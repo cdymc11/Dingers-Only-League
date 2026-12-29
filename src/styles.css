@@ -91,7 +91,7 @@ input:disabled, select:disabled { opacity: .5; } .two { display: grid; grid-temp
 .sorted .tiles.small, .sorted .cols > span:nth-child(3) { min-width: 64px; }
 /* Each column is just wide enough for a half point, such as 274.5, so rows line up and names keep the room. Longer headings run left. */
 .board .cols > span:nth-child(n + 3) { display: flex; justify-content: flex-end; }
-.board .tiles.small, .board .cols > span:nth-last-child(2) { min-width: 46px; } .board.tight :is(.who + .num, .cols > span:nth-child(3)) { min-width: 36px; width: 36px; } .board.tight :is(.num + .num, .cols > span:nth-child(4)) { min-width: 47px; width: 47px; }
+.board .tiles.small, .board .cols > span:nth-last-child(2) { min-width: 46px; } .board.tight :is(.who + .num, .cols > span:nth-child(3)) { min-width: 35px; width: 35px; } .board.tight :is(.num + .num, .cols > span:nth-child(4)) { min-width: 45px; width: 45px; }
 .board .cols .rk { flex: none; text-align: center; } .board .cols > span:nth-child(2) { text-align: left; }
 .list li + li, .board li + li:not(:nth-child(2)) { border-top: 1px solid var(--line); } .dropped { opacity: .72; } .dropped b { text-decoration: line-through; } .dropped .tiles { text-decoration: none; } .prow.open { color: var(--dim); }
 .board { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; } .card .board { border: 0; border-radius: 0; } .card .board > .cols { border-top: 1px solid var(--line); }
