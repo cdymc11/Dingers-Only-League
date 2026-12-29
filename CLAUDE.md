@@ -38,4 +38,4 @@ See README.md for the layout and commands.
 - The owner decided against a Compare tab.
 - Distances and splits live in `<season>-detail.json`, apart from the scores, and load only on screens that show them (`useDetail`). The
   app must work without that file. Scores never read it.
-- Steals and busts compare a pick with the season that draft spot should bring, not with projections. Close calls aren't listed.
+- The owner decided against draft steals and busts.

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../lib/scoring.js';
 import { baseballToday } from '../lib/mlb.js';
 import { useStats } from '../stats.js';
 import { Badge, Btn, Empty, Icon, Loading, Top, useSave } from '../ui.jsx';
-import { Overview, Standings, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest, DraftValue } from './season.jsx';
+import { Overview, Standings, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest } from './season.jsx';
 import { Draft, useAutoDraft } from './draft.jsx';
 import { More, History, Rules, People } from './more.jsx';
 import { Commish } from './commish.jsx';
@@ -15,7 +15,7 @@ const ICONS = {
   league: 'M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6', team: 'M12 3l8 3v6c0 5-3 8-8 10-5-2-8-5-8-10V6z', players: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5L21 21',
   draft: 'M4 6h16M4 12h9M4 18h9M18 11v8M14 15h8', recent: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2', more: 'M4 7h16M4 12h16M4 17h16',
 };
-const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, value: DraftValue, recent: Recent, team: TeamPage, draft: Draft, more: More, rules: Rules, people: People, commish: Commish };
+const PAGES = { overview: Overview, standings: Standings, projected: Standings, moves: MovesPage, history: History, players: Players, longest: Longest, recent: Recent, team: TeamPage, draft: Draft, more: More, rules: Rules, people: People, commish: Commish };
 
 export function League({ id, tab, arg, sub, user, leagues }) {
   const [d, setD] = useState({});

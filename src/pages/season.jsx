@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { LOGOS, LOGO_KEYS, logoColor, logoOf } from '../lib/logos.js';
-import { draftValue, form, longest, splits } from '../lib/insights.js';
+import { form, longest, splits } from '../lib/insights.js';
 import { useDetail } from '../stats.js';
 import { addDays, byMonth, countBetween, last30, latest, losingText, ordinal, projected, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
 import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
@@ -30,8 +30,7 @@ export function Overview({ ctx }) {
   const wrap = (x) => <Shell ctx={ctx} top={top} tabs={<LeagueTabs ctx={ctx} on="overview" />}>{x}</Shell>;
   const detail = useDetail(stats);
   if (!stats && !begin) return wrap(<Loading text="Counting dingers" />);
-  const far = longest(detail, settings, spots, 3), value = draftValue(spots, stats, settings, today);
-  const steals = value.filter((v) => v.call === 'steal').slice(0, 2), busts = value.filter((v) => v.call === 'bust').slice(-2);
+  const far = longest(detail, settings, spots, 3);
   const rows = standings(teams, spots, stats, settings), range = last30(stats, today), news = latest(spots, stats, settings, 5);
   const month = (r) => standings([r.team], spots, stats, settings, range)[0].points;
   const [a, b] = rows, ma = b && month(a), mb = b && month(b);
@@ -47,7 +46,6 @@ export function Overview({ ctx }) {
       <Face mlb={stats.players[x.spot.playerId]?.[1]} size="md" /><span class="who"><b class="headline">{headline(x)}</b><small>For {ctx.teamOf[x.spot.teamId]?.name}, {shortDate(x.day)}</small></span><b class="plus">{signed(x.points)}</b></button></li>)}</ul></Card>}
     <Card title={begin ? 'Teams' : 'Standings'} more={rows.length > 5 ? 'Full standings' : null} href={`#/l/${id}/standings`}><Rows ctx={ctx} rows={begin ? rows : rows.slice(0, 5)} head={begin ? ['Pts'] : ['30 days', 'Pts']} cells={(r) => (begin ? [] : [month(r)])} /></Card>
     {far.length > 0 && <Card title="Longest dingers" more="See all" href={`#/l/${id}/longest`}><FarList ctx={ctx} rows={far} /></Card>}
-    {steals.length + busts.length > 0 && <Card title="Draft steals and busts" more="See all" href={`#/l/${id}/value`}><ValueList ctx={ctx} rows={[...steals, ...busts]} /></Card>}
     {stats?.lastDay && <p class="muted center">Counted through {counted(ctx)}</p>}
   </section>);
 }
@@ -61,9 +59,6 @@ const FarList = ({ ctx, rows, ranked }) => <ol class="list">{rows.map((x, i) => 
   return <li key={x.id + x.day + i}><button type="button" class="prow tap" onClick={() => ctx.openPlayer({ playerId: x.id, name, spot: s })}>{ranked && <span class="rk">{i + 1}</span>}<Face mlb={p?.[1]} />
     <span class="who"><b>{name}</b><small>{[s ? ctx.teamOf[s.teamId]?.name : p?.[1], shortDate(x.day), x.pitcher && `off ${x.pitcher}`].filter(Boolean).join(', ')}</small></span><Tiles small n={x.feet} /><small class="unit">ft</small></button></li>; })}</ol>;
 
-const ValueList = ({ ctx, rows }) => <ul class="list">{rows.map(({ spot: s, type, n, pick, diff, call }) => <li key={s.id}><button type="button" class="prow tap" onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={ctx.stats.players[s.playerId]?.[1]} />
-  <span class="who"><b>{s.name}</b><small>{ctx.teamOf[s.teamId]?.name}, pick {pick}, {n} {type.toUpperCase()}</small></span><span class={'verdict ' + call}>{call === 'steal' ? 'Steal' : 'Bust'}</span><Tiles small n={signed(diff)} /></button></li>)}</ul>;
-
 export function Longest({ ctx }) {
   const [scope, setScope] = useState('league');
   const detail = useDetail(ctx.stats);
@@ -73,18 +68,6 @@ export function Longest({ ctx }) {
     {!ctx.stats || detail === null ? <Loading text="Measuring dingers" /> : rows.length ? <><div class="card flush"><FarList ctx={ctx} rows={rows} ranked /></div>
       <p class="muted">{scope === 'league' ? 'Home runs that counted for a team in your league.' : 'The 50 longest home runs in the majors this season.'} Distances come in a few hours after each game.</p></>
       : <Empty title="Nothing measured yet">Distances show up a few hours after each game.</Empty>}
-  </section></Shell>;
-}
-
-export function DraftValue({ ctx }) {
-  const [view, setView] = useState('steals');
-  const { stats, spots, settings, today } = ctx;
-  const all = draftValue(spots, stats, settings, today), rows = view === 'steals' ? all.filter((v) => v.call === 'steal') : all.filter((v) => v.call === 'bust').reverse();
-  return <Shell ctx={ctx} top={<Top title="Draft value" back sub={ctx.league.name} />}><section>
-    <Seg label="Show" value={view} onChange={setView} options={[['steals', 'Steals'], ['busts', 'Busts']]} />
-    {!stats && spots.length ? <Loading text="Grading the draft" /> : rows.length ? <><div class="card flush"><ValueList ctx={ctx} rows={rows} /></div>
-      <p class="muted">The number is points above or below what that pick should bring: the best season so far for the first pick, the second best for the second, and so on. It counts the player’s whole season, even after being dropped. Picks that landed close to what they should bring aren’t listed.</p></>
-      : all.length ? <Empty title={`No ${view} yet`}>{view === 'steals' ? 'Nobody is far ahead of their draft spot.' : 'Nobody is far behind their draft spot.'}</Empty> : <Empty title="Too early to say">Steals and busts show up three weeks into the season, for leagues that drafted in the app.</Empty>}
   </section></Shell>;
 }
 

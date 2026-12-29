@@ -4,7 +4,7 @@ import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standing
 import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
-import { draftValue, form, longest, splits } from '../src/lib/insights.js';
+import { form, longest, splits } from '../src/lib/insights.js';
 import { applyDay, applyHomers, homersFromPlays, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
 
 const S = { ...DEFAULT_SETTINGS };
@@ -158,13 +158,6 @@ test('splits: HR rate uses at-bats, HBP rate uses plate appearances', () => {
   assert.equal(splits(row, 'hbp').every, 100);
   assert.equal(splits({ h: [5, 4, 1, 0] }, 'hr').n, 1);
   assert.equal(splits(undefined, 'hr'), null);
-});
-test('draft value compares each pick with the season that pick should bring', () => {
-  const picks = [spot(1, 'a', 'hr', { pickNo: 0 }), spot(2, 'b', 'hr', { pickNo: 1, droppedOn: '2027-05-02' }), spot(3, 'b', 'hbp', { pickNo: 2 }), spot(4, 'a', 'hr', { addedOn: '2027-06-01' })];
-  const st = { ...stats, lastDay: '2027-08-02' };
-  assert.deepEqual(draftValue(picks, st, S, '2027-08-03').map((v) => [v.spot.playerId, v.pick, v.diff, v.call]), [[2, 2, 5, 'steal'], [3, 3, 0, 'fair'], [1, 1, -5, 'bust']]);
-  assert.deepEqual(draftValue(picks, st, S, '2027-04-10'), [], 'too early');
-  assert.equal(draftValue(picks, st, { ...S, hrPts: 2 }, '2027-08-03')[0].diff, 10);
 });
 test('home run details: read from plays, corrected by day, and longest only counts time on the team', () => {
   const play = (id, eventType, hitData) => ({ result: { eventType }, about: { inning: 3 }, matchup: { batter: { id }, pitcher: { fullName: 'P' } }, playEvents: [{ details: {} }, { details: { type: { description: 'Slider' } }, hitData }, { details: {} }] });
