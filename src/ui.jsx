@@ -2,6 +2,7 @@ import { Ballpark } from './ballpark.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { friendly } from './db.js';
 import { LOGOS, logoOf } from './lib/logos.js';
+import { homeSpot, placeName } from './lib/lineup.js';
 
 let pushToast = () => {};
 export const toast = (text, bad) => pushToast({ text, bad, at: Date.now() });
@@ -33,9 +34,9 @@ export const Btn = ({ kind = '', busy, children, ...p }) => <button type="button
 
 export const Field = ({ label, hint, children }) => <label class="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
-export function Seg({ value, onChange, options, label, under }) {
+export function Seg({ value, onChange, options, label, under, disabled }) {
   return <div class={under ? 'subtabs' : 'seg'} role="group" aria-label={label}>{options.map(([v, t]) =>
-    <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>;
+    <button type="button" disabled={disabled} key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>;
 }
 
 export function Sheet({ title, sub, art, onClose, children }) {
@@ -94,6 +95,10 @@ export const Icon = ({ name }) => <svg class={name === 'go' || name === 'out' ? 
 export const Tabs = ({ items, on, label = 'Section' }) => <nav class="subtabs" aria-label={label}>{items.map(([k, t, href]) => <a key={k} href={href} aria-current={k === on ? 'page' : undefined}>{t}</a>)}</nav>;
 export const Card = ({ title, more, href, children }) => <section class="card flush"><div class="card-head"><h2>{title}</h2>{more && <a class="link" href={href}>{more}</a>}</div>{children}</section>;
 
+// Every kind of spot on a team and how many are open. 'all' means wherever there's room.
+export const SpotPicker = ({ list, left, value, onChange }) => <div class="spots" role="group" aria-label="Position">{['all', ...list].map((p) => { const n = left(p);
+  return <button type="button" key={p} aria-pressed={value === p} disabled={n <= 0} onClick={() => onChange(p)}><b>{p === 'all' ? 'All' : placeName(p)}</b><small>{n <= 0 ? 'Filled' : n === 1 ? 'Open' : `${n} left`}</small></button>; })}</div>;
+
 export function Bars({ rows, label }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return <div class="bars" role="img" aria-label={`${label}: ${rows.map((r) => `${r.label} ${r.n}`).join(', ')}`}>{rows.map((r) => <div key={r.label}><b>{r.n}</b><i class={r.n === max ? 'hi' : ''} style={{ height: `${Math.round((r.n / max) * 66) + 2}px` }} /><span>{r.label}</span></div>)}</div>;
@@ -113,25 +118,28 @@ export async function share(title, url) {
 const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Player finder used by the draft, moves and roster edits.
 // In the draft it shows last season; elsewhere, once games begin, this season.
-export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', drafting, queue, onQueue }) {
+// `fits` says whether someone with this MLB position can go where we're picking. `override` lets a commissioner see everyone anyway.
+export function PlayerPicker({ stats, taken, type, fits, override, onPick, action = 'Add', drafting, queue, onQueue }) {
   const [q, setQ] = useState('');
   const [rookies, setRookies] = useState(false);
+  const [everyone, setEveryone] = useState(false);
   const i = type === 'hr' ? 0 : 1, words = flat(q).split(/\s+/).filter(Boolean);
   if (!stats) return <Loading text="Loading players" />;
   const current = !drafting && !!stats.lastDay;
   const count = (id) => (current ? (stats.events[id] || []).reduce((s, e) => s + e[i + 1], 0) : stats.prior[id]?.[i] || 0);
   const list = Object.entries(stats.players)
-    .filter(([id, p]) => !taken.has(Number(id)) && words.every((w) => flat(p[0] + ' ' + p[1]).includes(w)) && (!rookies || stats.proj?.[id]?.[2] !== undefined))
+    .filter(([id, p]) => !taken.has(Number(id)) && (!fits || everyone || fits(p[2])) && words.every((w) => flat(p[0] + ' ' + p[1]).includes(w)) && (!rookies || stats.proj?.[id]?.[2] !== undefined))
     .map(([id, p]) => { const j = stats.proj?.[id]; return { id: Number(id), name: p[0], mlb: p[1], pos: p[2], n: count(id), proj: j ? j[i] : null, maybe: j?.[2] !== undefined }; })
     .sort((a, b) => (current && b.n - a.n) || (b.proj ?? -1) - (a.proj ?? -1) || b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
   const queued = new Set((queue || []).map((x) => x.id));
   return <div class="picker">
     <input class="search" type="search" placeholder="Search players or teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     {drafting && <label class="check"><input type="checkbox" checked={rookies} onChange={(e) => setRookies(e.target.checked)} />Rookies and part-timers only</label>}
+    {override && <label class="check"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />Show every position</label>}
     <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span class="w-star" />}{onPick && <span class="w-act" />}</div>
     <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(', ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
-      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}><Icon name="star" /></button>}
+      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type, ...(homeSpot(p.pos) ? { slot: homeSpot(p.pos) } : {}) })}><Icon name="star" /></button>}
       {onPick && <Btn kind="mini primary" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}</div>
   </div>;

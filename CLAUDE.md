@@ -15,6 +15,12 @@ See README.md for the layout and commands.
   `mustNotOverlap` in `src/db.js`. Keep it that way for any new one.
 - An active player's document id is `p<mlbId>`, so nobody can be on two teams. Dropped players are `x<mlbId>_<moveId>`.
 - Draft picks are transactions checked by the rules: right turn, right team, open slot.
+- Two roster styles. **Any position** (`settings.lineup` is null) is the original. **Full lineup** has `settings.lineup`, a count per
+  position (`src/lib/lineup.js`). There each HR spot saves a `slot` (C, 1B, 2B, 3B, SS, OF, DH) that never changes, even if MLB
+  lists the player elsewhere later. `type` (hr or hbp) still decides scoring. `hrSlots` is kept equal to the lineup's total, so
+  round counts work for both. Draft counts are keyed by slot. The style can't change once rosters have players.
+- The rules check a pick's slot and limit but can't check a player's real position, because MLB data isn't in the database.
+  Commissioners can tick "Show every position" to override it in Moves and Teams.
 - People join through `invites/{code}`. Emails are never stored in Firestore.
 - An empty day from the MLB feed never erases points (`applyDay`).
 - Projection constants (1.6 multiplier, 0.9 cap) come from the original site. Don't change them unless asked.

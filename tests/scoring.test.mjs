@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot, last30, latest, byMonth, clash } from '../src/lib/scoring.js';
+import { FULL, homeSpot, lineupSize, lineupText, placeFor, places, plays, roomFor } from '../src/lib/lineup.js';
 import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
@@ -22,6 +23,25 @@ test('dropped player freezes; added player starts from zero on the move date', (
   assert.equal(spotCount(inn, stats, S), 4);
   const later = mergeDay(stats, '2027-09-01', { 1: [9, 0] });
   assert.equal(spotCount(out, later, S), 1);
+});
+test('full lineup: who can play where, and what is left', () => {
+  const L = { ...S, hrSlots: 9, lineup: FULL };
+  assert.deepEqual(['C', 'LF', 'CF', 'RF', 'OF', 'TWP', '', 'P'].map(homeSpot), ['C', 'OF', 'OF', 'OF', 'OF', 'DH', 'DH', null]);
+  assert.deepEqual([plays('SS', 'SS'), plays('SS', '2B'), plays('SS', 'DH'), plays('SS', 'hbp'), plays('P', 'DH'), plays('P', 'hbp'), plays('P', 'hr')], [true, false, true, true, false, false, true]);
+  assert.equal(lineupText(L), 'C, 1B, 2B, 3B, SS, 3 OF, DH, HBP');
+  assert.deepEqual([lineupSize(FULL), places(S), roomFor(S, 'hr'), roomFor(L, 'OF'), roomFor(L, 'hr')], [9, ['hr', 'hbp'], 7, 3, 0]);
+  const left = (full) => (p) => (full.includes(p) ? 0 : 1);
+  assert.deepEqual([placeFor(L, 'hr', 'SS', left([])), placeFor(L, 'hr', 'SS', left(['SS'])), placeFor(L, 'hr', 'SS', left(['SS', 'DH'])), placeFor(L, 'hr', null, left([])), placeFor(S, 'hr', 'SS', left([])), placeFor(L, 'hbp', 'SS', left(['hbp']))], ['SS', 'DH', null, null, 'hr', null]);
+});
+test('full lineup auto-pick: follows the queue, fits an open position, skips pitchers', () => {
+  const st = { players: { 1: ['Short1', '', 'SS'], 2: ['Short2', '', 'SS'], 3: ['Catch', '', 'C'], 4: ['Arm', '', 'P'], 5: ['Short3', '', 'SS'] }, prior: {}, proj: { 1: [40, 1], 2: [35, 2], 3: [20, 9], 4: [50, 50], 5: [30, 3] } };
+  const L = { hrSlots: 3, hbpSlots: 1, lineup: { C: 1, SS: 1, DH: 1 } };
+  const go = (counts, taken, queue = []) => { const r = chooseAuto({ stats: st, taken: new Set(taken), queue, draft: { counts }, settings: L, teamId: 't' }); return r && `${r.player.name}/${r.place}`; };
+  assert.equal(go({}, []), 'Short1/SS');
+  assert.equal(go({ t_SS: 1 }, [1]), 'Short2/DH');
+  assert.equal(go({ t_SS: 1, t_DH: 1 }, [1, 2]), 'Catch/C', 'third shortstop has no spot');
+  assert.equal(go({ t_SS: 1, t_DH: 1, t_C: 1 }, [1, 2, 3]), 'Short3/hbp');
+  assert.equal(go({ t_SS: 1, t_DH: 1 }, [1, 2], [{ id: 5, name: 'Short3', type: 'hr', slot: 'SS' }, { id: 3, name: 'Catch', type: 'hr' }]), 'Catch/C', 'queue skips someone who no longer fits');
 });
 test('one player, two teams: every homer counts once, for whoever had the player that day', () => {
   const run = (...spots) => spots.map((x) => spotCount(x, stats, S)), t1 = spot(1, 'a', 'hr', { droppedOn: '2027-06-10' });
@@ -91,7 +111,7 @@ test('an empty feed never erases points', () => {
 test('auto-pick: queue first, skipping taken players and full slots, then best likely projection', () => {
   const st = { players: { 1: ['Star'], 2: ['Rookie'], 3: ['Plunk'] }, prior: {}, proj: { 1: [30, 1], 2: [35, 2, 0.4], 3: [5, 20] } };
   const base = { stats: st, taken: new Set(), settings: { hrSlots: 1, hbpSlots: 1 }, teamId: 't', draft: { counts: {} } };
-  const name = (x) => { const r = chooseAuto({ ...base, ...x }); return r.player.name + '/' + r.type; };
+  const name = (x) => { const r = chooseAuto({ ...base, ...x }); return r.player.name + '/' + r.place; };
   assert.equal(name({}), 'Star/hr');
   assert.equal(name({ queue: [{ id: 1, name: 'Star', type: 'hr' }, { id: 2, name: 'Rookie', type: 'hr' }], taken: new Set([1]) }), 'Rookie/hr');
   assert.equal(name({ draft: { counts: { t_hr: 1 } }, queue: [{ id: 1, name: 'Star', type: 'hr' }] }), 'Plunk/hbp');

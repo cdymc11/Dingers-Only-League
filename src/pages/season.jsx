@@ -5,6 +5,8 @@ import { enoughTries, form, longest, sortValue, sorts, splits } from '../lib/ins
 import { useDetail } from '../stats.js';
 import { addDays, byMonth, countBetween, last30, latest, losingText, ordinal, projected, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
 import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
+import { Field as Diamond, canStand } from '../field.jsx';
+import { SPOTS, placeName, placeOf, roomFor } from '../lib/lineup.js';
 import { MoveLog } from './more.jsx';
 
 const go = (p) => { location.hash = p; };
@@ -162,9 +164,13 @@ export function TeamPage({ ctx, arg, sub }) {
   if (!team) return <Shell ctx={ctx} top={<Top title="My team" sub={ctx.league.name} />}><Empty title="You don’t have a team">Open the standings to see everyone else’s.</Empty></Shell>;
   const row = standings(teams, spots, stats, settings).find((r) => r.team.id === team.id), range = last30(stats, today);
   const mine = rosterOrder(spots.filter((s) => s.teamId === team.id), moves).map((s) => ({ ...s, pts: spotPoints(s, stats, settings), month: spotPoints(s, stats, settings, range) }));
-  const group = (type, label) => { const l = mine.filter((s) => s.type === type); const openSlots = settings[type + 'Slots'] - l.filter((s) => !s.droppedOn).length;
-    return (l.length > 0 || openSlots > 0) && <Card title={label}>{l.length > 0 && <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span><span class="go-gap" /></div>}<ul class="list roster">{l.map((s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s })}><Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(', '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(', ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /><Icon name="go" /></button></li>)}
-      {openSlots > 0 && <li class="prow open">{plural(openSlots, 'open spot')}</li>}</ul></Card>; };
+  const { lineup } = settings, [look, setLook] = useState('list');
+  const row1 = (s) => <li key={s.id}><button type="button" class={'prow tap' + (s.droppedOn ? ' dropped' : '')} onClick={() => openSpot(s)}>{lineup && <span class="rk">{placeName(placeOf(s))}</span>}<Face mlb={stats?.players[s.playerId]?.[1]} /><span class="who"><b>{s.name}</b><small>{[(stats?.players[s.playerId] || []).slice(1).filter(Boolean).join(', '), s.addedOn && `added ${shortDate(s.addedOn)}`, s.droppedOn && `dropped ${shortDate(s.droppedOn)}`].filter(Boolean).join(', ')}</small></span><span class="num">{s.month}</span><Tiles small n={s.pts} /><Icon name="go" /></button></li>;
+  const openSpot = (s) => ctx.openPlayer({ playerId: s.playerId, name: s.name, spot: s });
+  const at = (p) => mine.filter((s) => placeOf(s) === p), openAt = (p) => Math.max(0, roomFor(settings, p) - at(p).filter((s) => !s.droppedOn).length);
+  const heads = <div class="cols"><span>Player</span><span>30 days</span><span>Pts</span><span class="go-gap" /></div>;
+  const group = (p, label) => (at(p).length > 0 || openAt(p) > 0) && <Card title={label}>{at(p).length > 0 && heads}<ul class="list roster">{at(p).map(row1)}
+    {openAt(p) > 0 && <li class="prow open">{plural(openAt(p), 'open spot')}</li>}</ul></Card>;
   const used = moves.filter((m) => m.teamId === team.id).length, left = Math.max(0, settings.maxMoves - used), closed = settings.moveDeadline && today > settings.moveDeadline;
   const view = ['stats', 'moves'].includes(sub) ? sub : 'roster', canEdit = team.id === myTeam?.id || isCommish;
   return <Shell ctx={ctx} top={<Top title={team.name} back={team.id !== myTeam?.id} left={<Badge team={team} size="lg" />} sub={`${team.owner || 'No owner yet'}${spots.length ? `, ${ordinal(row.rank)} of ${teams.length}` : ''}`} right={<div class="score"><Tiles n={row.points} /><small>points</small></div>} />}
@@ -172,7 +178,10 @@ export function TeamPage({ ctx, arg, sub }) {
     {view === 'roster' && <>
       <div class="bar"><p>{closed ? `Moves closed ${shortDate(settings.moveDeadline)}` : `${plural(left, 'move')} left${settings.moveDeadline ? `, until ${shortDate(settings.moveDeadline)}` : ''}`}</p>{canEdit && <Btn onClick={() => setEdit(true)}>Edit team</Btn>}{isCommish && spots.length > 0 && <Btn kind="primary" onClick={() => go(`/l/${id}/commish/moves/${team.id}`)}>Make a move</Btn>}</div>
       {row.adj !== 0 && <p class="note">Includes a {signed(row.adj)} commissioner adjustment{team.adjustNote ? ` (${team.adjustNote})` : ''}.</p>}
-      {group('hr', 'Home runs')}{group('hbp', 'Hit by pitch')}</>}
+      {!lineup ? <>{group('hr', 'Home runs')}{group('hbp', 'Hit by pitch')}</> : <>
+        {canStand(settings, mine) && <Seg label="Show lineup as" value={look} onChange={setLook} options={[['list', 'List'], ['field', 'Field']]} />}
+        {look === 'field' && canStand(settings, mine) ? <><Diamond settings={settings} spots={mine} stats={stats} onOpen={openSpot} />{mine.some((s) => s.droppedOn) && <p class="muted">Dropped players are in the list. Their points still count.</p>}</>
+          : <Card title="Lineup">{heads}<ul class="list roster">{[...SPOTS, 'hbp'].map((p) => <>{at(p).map(row1)}{Array.from({ length: openAt(p) }, (_, i) => <li key={p + i} class="prow open"><span class="rk">{placeName(p)}</span>Open spot</li>)}</>)}</ul></Card>}</>}</>}
     {view === 'stats' && <TeamStats ctx={ctx} row={row} mine={mine} />}
     {view === 'moves' && <MoveLog ctx={ctx} teamId={team.id} />}
     {edit && <EditTeam ctx={ctx} team={team} onClose={() => setEdit(false)} />}
@@ -214,7 +223,7 @@ export function PlayerSheet({ ctx, playerId, name, spot, onClose }) {
   const detail = useDetail(stats), f = stats?.lastDay && form(stats.events[playerId], type, stats, today), cut = detail && splits(detail.splits[playerId], type);
   const T = type.toUpperCase(), team = s && teamOf[s.teamId]?.name, [all, setAll] = useState(false);
   // One line per home run when we know the details, otherwise one line per day.
-  const lines = log.flatMap(([d, h, b]) => { const how = (detail?.hr[playerId] || []).filter((x) => x[0] === d); return [
+  const lines = log.flatMap(([d, h, b]) => { const how = (detail?.hr?.[playerId] || []).filter((x) => x[0] === d); return [
     ...(how.length === h ? how.map((x) => [d, ['HR', [x[1] && `${x[1]} ft`, x[4] && `off ${x[4]}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')]) : h ? [[d, h > 1 ? `${h} HR` : 'HR']] : []),
     ...(b ? [[d, b > 1 ? `${b} HBP` : 'HBP']] : [])]; });
   const facts = [

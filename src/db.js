@@ -11,6 +11,7 @@ import {
 import { firebaseConfig } from './config.js';
 import { LOGO_KEYS, freeLogo, logoColor } from './lib/logos.js';
 import { DEFAULT_SETTINGS, DEFAULT_RULES, addDays, buildOrder, clash } from './lib/scoring.js';
+import { FULL, SPOTS, lineupSize, placeName, placeOf, roomFor, typeOf } from './lib/lineup.js';
 
 const EMU = !!import.meta.env.VITE_EMULATORS;
 const app = initializeApp(EMU ? { ...firebaseConfig, projectId: 'demo-dingers' } : firebaseConfig);
@@ -119,10 +120,10 @@ export const watchMyLeagues = (u, fn, bad) => onSnapshot(collection(db, 'users',
 
 const freshTeam = (i, emblem = LOGO_KEYS[i % LOGO_KEYS.length]) => ({ name: `Team ${i + 1}`, ownerUid: null, ownerName: '', emblem, color: logoColor(emblem), adjustment: 0, adjustNote: '', sort: i });
 
-export async function createLeague({ name, teamCount, season }) {
+export async function createLeague({ name, teamCount, season, style }) {
   const id = rid(), code = newCode(), now = Date.now();
   const b = writeBatch(db);
-  b.set(L(id), { name, season, ownerUid: uid(), inviteCode: code, settings: DEFAULT_SETTINGS, rulesText: DEFAULT_RULES, createdAt: now });
+  b.set(L(id), { name, season, ownerUid: uid(), inviteCode: code, settings: style === 'full' ? { ...DEFAULT_SETTINGS, lineup: FULL, hrSlots: lineupSize(FULL) } : DEFAULT_SETTINGS, rulesText: DEFAULT_RULES, createdAt: now });
   b.set(doc(db, 'invites', code), { leagueId: id, name });
   b.set(L(id, 'members', uid()), { name: myName(), teamId: null, code, joinedAt: now });
   b.set(L(id, 'draft', 'state'), { status: 'setup', format: 'snake', order: [], current: 0, counts: {}, lastPick: null });
@@ -230,7 +231,8 @@ export async function deleteLeague(league) {
   await b.commit();
 }
 
-const spotDoc = (player, teamId, type, x = {}) => ({ playerId: player.id, name: player.name, teamId, type, pickNo: null, addedOn: null, droppedOn: null, ...x });
+// `type` is what scores. `slot` is only there in a full lineup league: the position this player fills.
+const spotDoc = (player, teamId, place, x = {}) => ({ playerId: player.id, name: player.name, teamId, type: typeOf(place), ...(SPOTS.includes(place) ? { slot: place } : {}), pickNo: null, addedOn: null, droppedOn: null, ...x });
 
 async function mustBeFree(tx, id, player, ignore) {
   const s = await tx.get(L(id, 'players', 'p' + player.id));
@@ -247,11 +249,11 @@ async function mustNotOverlap(id, player, from, then, ignore) {
   const team = (await getDoc(L(id, 'teams', s.teamId))).data()?.name || 'another team';
   throw new Error(`${player.name} was on ${team} through ${day(addDays(s.droppedOn, -1))}. ${then(day(s.droppedOn))}`);
 }
-export async function rosterAdd(id, player, teamId, type) {
+export async function rosterAdd(id, player, teamId, place) {
   await mustNotOverlap(id, player, null, (d) => `Use Make moves instead, starting ${d} or later.`);
   return runTransaction(db, async (tx) => {
     await mustBeFree(tx, id, player);
-    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, type, { at: Date.now() }));
+    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, teamId, place, { at: Date.now() }));
   });
 }
 export const rosterRemove = (id, spotId) => deleteDoc(L(id, 'players', spotId));
@@ -266,8 +268,8 @@ export async function makeMove(id, { team, out, player, date }) {
     if (!old.exists()) throw new Error(`${out.name} is no longer on this team.`);
     tx.delete(old.ref);
     tx.set(L(id, 'players', `x${out.playerId}_${m}`), { ...old.data(), droppedOn: date });
-    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, team.id, out.type, { addedOn: date }));
-    tx.set(L(id, 'moves', m), { teamId: team.id, date, type: out.type, out: { id: out.playerId, name: out.name }, in: { id: player.id, name: player.name }, createdAt: Date.now() });
+    tx.set(L(id, 'players', 'p' + player.id), spotDoc(player, team.id, placeOf(out), { addedOn: date }));
+    tx.set(L(id, 'moves', m), { teamId: team.id, date, type: out.type, ...(out.slot ? { slot: out.slot } : {}), out: { id: out.playerId, name: out.name }, in: { id: player.id, name: player.name }, createdAt: Date.now() });
   });
 }
 export async function undoMove(id, m) {
@@ -303,7 +305,7 @@ export function watchQueue(id, teamId, fn) {
 // Read inside a transaction on purpose. A plain read rides on the page's long-open connection,
 // and the rules then judge "is time up?" by when that connection started.
 export const getQueue = (id, teamId) => runTransaction(db, async (tx) => (await tx.get(L(id, 'queues', teamId))).data()?.items || []);
-export const saveQueue = (id, teamId, items) => setDoc(L(id, 'queues', teamId), { items: items.slice(0, 60).map(({ id, name, type }) => ({ id, name, type })) });
+export const saveQueue = (id, teamId, items) => setDoc(L(id, 'queues', teamId), { items: items.slice(0, 60).map(({ id, name, type, slot }) => ({ id, name, type, ...(slot ? { slot } : {}) })) });
 
 // Phone clocks can be off, so the countdown follows the server's.
 let skew = 0;
@@ -320,15 +322,15 @@ export const startDraft = (league, teamIds, format, clock) => updateDoc(draftRef
 // Anything the commissioner changes mid-draft gives the team on the clock a fresh turn.
 export const setDraft = (id, patch) => updateDoc(draftRef(id), { ...patch, turnStartedAt: serverTimestamp() });
 
-export const makePick = (league, player, type, expected, auto = false) => runTransaction(db, async (tx) => {
+export const makePick = (league, player, place, expected, auto = false) => runTransaction(db, async (tx) => {
   const d = (await tx.get(draftRef(league.id))).data();
   if (d.status !== 'active') throw new Error('The draft isn’t running right now.');
   if (d.current !== expected) throw new Error('That pick was just made. Check who’s up now.');
   await mustBeFree(tx, league.id, player);
-  const teamId = d.order[d.current], key = `${teamId}_${type}`, n = (d.counts[key] || 0) + 1;
-  if (n > league.settings[type + 'Slots']) throw new Error(`That team’s ${type.toUpperCase()} spots are full.`);
+  const teamId = d.order[d.current], key = `${teamId}_${place}`, n = (d.counts[key] || 0) + 1;
+  if (n > roomFor(league.settings, place)) throw new Error(`That team’s ${placeName(place)} spots are full.`);
   const pid = 'p' + player.id;
-  tx.set(L(league.id, 'players', pid), spotDoc(player, teamId, type, { pickNo: d.current, ...(auto ? { auto: true, by: uid() } : {}) }));
+  tx.set(L(league.id, 'players', pid), spotDoc(player, teamId, place, { pickNo: d.current, ...(auto ? { auto: true, by: uid() } : {}) }));
   tx.update(draftRef(league.id), { turnStartedAt: serverTimestamp(), current: d.current + 1, lastPick: pid, counts: { ...d.counts, [key]: n }, status: d.current + 1 === d.order.length ? 'done' : 'active' });
 });
 
@@ -336,7 +338,7 @@ export const undoPick = (id, players) => runTransaction(db, async (tx) => {
   const d = (await tx.get(draftRef(id))).data();
   const last = players.find((p) => p.pickNo === d.current - 1);
   if (!last) throw new Error('There’s no pick to undo.');
-  const key = `${last.teamId}_${last.type}`;
+  const key = `${last.teamId}_${placeOf(last)}`;
   tx.delete(L(id, 'players', last.id));
   tx.update(draftRef(id), { turnStartedAt: serverTimestamp(), current: d.current - 1, status: 'active', counts: { ...d.counts, [key]: d.counts[key] - 1 }, lastPick: players.find((p) => p.pickNo === d.current - 2)?.id || null });
 });

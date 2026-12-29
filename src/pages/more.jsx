@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
+import { lineupText, placeName, placeOf } from '../lib/lineup.js';
 import { DONATE_URL } from '../config.js';
 import { history, losingText } from '../lib/scoring.js';
 import { Badge, Btn, Icon, Confirm, Empty, Loading, Seg, Shell, Top, plural, share, shortDate } from '../ui.jsx';
@@ -56,12 +57,12 @@ export function History({ ctx }) {
 export function MoveLog({ ctx, onUndo, teamId }) {
   const list = ctx.moves.filter((m) => !teamId || m.teamId === teamId).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
   if (!list.length) return <Empty title="No moves yet">Every roster change shows up here.</Empty>;
-  return <ul class="list card flush">{list.map((m) => <li key={m.id} class="prow"><Badge team={ctx.teamOf[m.teamId]} /><div class="who"><b>{m.in.name} in, {m.out.name} out</b><small>{ctx.teamOf[m.teamId]?.name}, {shortDate(m.date)}, {m.type.toUpperCase()}</small></div>{onUndo && <Btn kind="mini" aria-label={`Undo ${m.in.name} for ${m.out.name}`} onClick={() => onUndo(m)}>Undo</Btn>}</li>)}</ul>;
+  return <ul class="list card flush">{list.map((m) => <li key={m.id} class="prow"><Badge team={ctx.teamOf[m.teamId]} /><div class="who"><b>{m.in.name} in, {m.out.name} out</b><small>{ctx.teamOf[m.teamId]?.name}, {shortDate(m.date)}, {placeName(placeOf(m))}</small></div>{onUndo && <Btn kind="mini" aria-label={`Undo ${m.in.name} for ${m.out.name}`} onClick={() => onUndo(m)}>Undo</Btn>}</li>)}</ul>;
 }
 
 export function Rules({ ctx }) {
   const s = ctx.settings;
-  const facts = [['Home run', plural(s.hrPts, 'pt')], ['Hit by pitch', plural(s.hbpPts, 'pt')], ['HR players', s.hrSlots], ['HBP players', s.hbpSlots], ['Moves per team', s.maxMoves], s.moveDeadline && ['Move deadline', shortDate(s.moveDeadline)], s.startDate && ['Counting from', shortDate(s.startDate)], ['Losing spots', losingText(s, ctx.teams.length)]].filter(Boolean);
+  const facts = [['Home run', plural(s.hrPts, 'pt')], ['Hit by pitch', plural(s.hbpPts, 'pt')], ...(s.lineup ? [['Lineup', lineupText(s)]] : [['HR players', s.hrSlots], ['HBP players', s.hbpSlots]]), ['Moves per team', s.maxMoves], s.moveDeadline && ['Move deadline', shortDate(s.moveDeadline)], s.startDate && ['Counting from', shortDate(s.startDate)], ['Losing spots', losingText(s, ctx.teams.length)]].filter(Boolean);
   return <Shell ctx={ctx} top={<Top title="Rules" sub={ctx.league.name} back />}><section><dl class="facts card">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {ctx.league.rulesText && <div class="card prose">{ctx.league.rulesText}</div>}</section></Shell>;
 }

@@ -123,10 +123,13 @@ service cloud.firestore {
         let q = /databases/$(db)/documents/leagues/$(l)/queues/$(t);
         return !exists(q) || get(q).data.items.size() == 0 || topOk(l, t, p, get(q).data.items[0]);
       }
+      function full(l, t, place) { return draftNow(l).counts.get(t + '_' + place, 0) >= room(l, place); }
       function topOk(l, t, p, first) {
         return p == 'p' + string(first.id)
           || exists(/databases/$(db)/documents/leagues/$(l)/players/$('p' + string(first.id)))
-          || draftNow(l).counts.get(t + '_' + first.type, 0) >= league(l).settings[first.type + 'Slots'];
+          || (lineup(l) != null && first.type == 'hr'
+              ? full(l, t, first.get('slot', 'DH')) && full(l, t, 'DH')
+              : full(l, t, first.type));
       }
 
       match /moves/{m} {
@@ -135,15 +138,19 @@ service cloud.firestore {
       }
 
       function draftNow(l) { return get(/databases/$(db)/documents/leagues/$(l)/draft/state).data; }
+      // Full lineup leagues have a map of positions, and every HR pick has to fill one of them.
+      function lineup(l) { return league(l).settings.get('lineup', null); }
+      function slotOk(l, r) { return lineup(l) != null && r.type == 'hr' ? r.get('slot', '') in lineup(l) : !('slot' in r); }
+      function room(l, place) { return lineup(l) != null && place != 'hbp' ? lineup(l).get(place, 0) : league(l).settings[place + 'Slots']; }
       function validPick(l, p) {
         let d = draftNow(l);
         let after = getAfter(/databases/$(db)/documents/leagues/$(l)/draft/state).data;
         let r = request.resource.data;
         return d.status == 'active'
-          && r.keys().hasOnly(['playerId', 'name', 'teamId', 'type', 'pickNo', 'addedOn', 'droppedOn', 'auto', 'by'])
+          && r.keys().hasOnly(['playerId', 'name', 'teamId', 'type', 'pickNo', 'addedOn', 'droppedOn', 'auto', 'by', 'slot'])
           && p == 'p' + string(r.playerId)
           && shortText(r.name, 60)
-          && r.type in ['hr', 'hbp']
+          && r.type in ['hr', 'hbp'] && slotOk(l, r)
           && r.addedOn == null && r.droppedOn == null
           && r.pickNo == d.current
           && r.teamId == d.order[d.current]
@@ -157,7 +164,8 @@ service cloud.firestore {
         let was = resource.data;
         let now = request.resource.data;
         let pick = getAfter(/databases/$(db)/documents/leagues/$(l)/players/$(now.lastPick)).data;
-        let key = pick.teamId + '_' + pick.type;
+        let place = pick.get('slot', pick.type);
+        let key = pick.teamId + '_' + place;
         return was.status == 'active'
           && changed().hasOnly(['current', 'counts', 'lastPick', 'status', 'turnStartedAt'])
           && (was.get('pickSeconds', 0) == 0 || now.get('turnStartedAt', null) == request.time)
@@ -166,7 +174,7 @@ service cloud.firestore {
           && pick.pickNo == was.current
           && now.counts.diff(was.counts).affectedKeys().hasOnly([key])
           && now.counts[key] == was.counts.get(key, 0) + 1
-          && now.counts[key] <= league(l).settings[pick.type + 'Slots']
+          && now.counts[key] <= room(l, place)
           && now.status == (now.current == was.order.size() ? 'done' : 'active');
       }
     }

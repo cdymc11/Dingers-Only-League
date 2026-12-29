@@ -139,6 +139,26 @@ test('auto-pick moves on when the queued player is gone or there is no queue', a
   await yes(updateDoc(D(as('boss'), 'draft', 'state'), { turnStartedAt: T.fromMillis(Date.now() - 60000) }));
   await yes(auto('bob', { pid: 6, type: 'hbp', n: 2, team: 't1', counts: { t2_hr: 1, t1_hr: 1, t1_hbp: 1 } }));
 });
+test('full lineup: picks name a real position, within its limit, and auto-pick only skips someone who cannot fit', async () => {
+  const lineup = { C: 1, SS: 1, DH: 1 }, set = () => updateDoc(D(as('boss')), { settings: { hrSlots: 3, hbpSlots: 1, lineup } });
+  const order = ['t1', 't1', 't1', 't1', 't2', 't2', 't2', 't2'], P = (x) => pick('amy', { team: 't1', ...x });
+  await no(updateDoc(D(as('amy')), { 'settings.lineup': { C: 9 } }));
+  await yes(startDraft()); await no(pick('amy', { pid: 1, n: 0, team: 't1', counts: { t1_hr: 1 }, spot: { slot: 'SS' } }));
+  await yes(set()); await yes(updateDoc(D(as('boss'), 'draft', 'state'), { order }));
+  await no(P({ pid: 1, n: 0, counts: { t1_hr: 1 } })); await no(P({ pid: 1, n: 0, counts: { t1_P: 1 }, spot: { slot: 'P' } }));
+  await no(P({ pid: 1, n: 0, counts: { t1_C: 1 }, spot: { slot: 'SS' } }));
+  await no(P({ pid: 1, type: 'hbp', n: 0, counts: { t1_SS: 1 }, spot: { slot: 'SS' } }));
+  await yes(P({ pid: 1, n: 0, counts: { t1_SS: 1 }, spot: { slot: 'SS' } }));
+  await no(P({ pid: 2, n: 1, counts: { t1_SS: 2 }, spot: { slot: 'SS' } }));
+  const Q = (...items) => setDoc(D(as('amy'), 'queues', 't1'), { items }), it = { id: 7, name: 'X', type: 'hr', slot: 'SS' };
+  await yes(Q(it)); await yes(timed(60, { order }));
+  const A = (x) => pick('bob', { team: 't1', ...x, spot: { ...x.spot, auto: true, by: 'bob' }, state: { turnStartedAt: serverTimestamp() } });
+  await no(A({ pid: 2, n: 1, counts: { t1_SS: 1, t1_C: 1 }, spot: { slot: 'C' } })); // 7 still fits at DH
+  await yes(P({ pid: 2, n: 1, counts: { t1_SS: 1, t1_DH: 1 }, spot: { slot: 'DH' }, state: { turnStartedAt: serverTimestamp() } }));
+  await yes(timed(60, { order }));
+  await yes(A({ pid: 3, n: 2, counts: { t1_SS: 1, t1_DH: 1, t1_C: 1 }, spot: { slot: 'C' } })); // now 7 has nowhere to go
+  await yes(P({ pid: 4, type: 'hbp', n: 3, counts: { t1_SS: 1, t1_DH: 1, t1_C: 1, t1_hbp: 1 }, state: { turnStartedAt: serverTimestamp() } }));
+});
 test('phone records are private and server secrets are unreachable', async () => {
   const x = as('amy'), P = (db) => doc(db, 'users', 'amy', 'push', 'd1'), ok = { endpoint: 'https://fcm.googleapis.com/x', p256dh: 'a', auth: 'b', mode: 'mine', at: 1 };
   await yes(setDoc(P(x), ok)); await yes(getDoc(P(x))); await no(getDoc(P(as('bob')))); await no(setDoc(P(as('bob')), ok));

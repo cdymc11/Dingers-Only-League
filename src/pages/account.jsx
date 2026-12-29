@@ -2,7 +2,7 @@ import { Ballpark } from '../ballpark.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { baseballToday } from '../lib/mlb.js';
-import { Btn, Icon, Field, Loading, Sheet, Tiles, Top, toast, useSave } from '../ui.jsx';
+import { Btn, Icon, Field, Loading, Seg, Sheet, Tiles, Top, toast, useSave } from '../ui.jsx';
 
 const go = (p) => { location.hash = p; };
 // The name is drawn, not typed, so it looks right before any font has loaded. The lettering is Yellowtail.
@@ -84,13 +84,14 @@ function JoinCode({ onClose }) {
 
 function NewLeague({ onClose }) {
   const today = baseballToday(), year = Number(today.slice(0, 4)), next = today.slice(5) >= '10-01' ? year + 1 : year;
-  const [f, setF] = useState({ name: '', teamCount: 8, season: next });
+  const [f, setF] = useState({ name: '', teamCount: 8, season: next, style: 'any' });
   const [busy, run] = useSave();
   return <Sheet title="Start a league" onClose={onClose}><form onSubmit={(e) => { e.preventDefault(); run(async () => go(`/l/${await db.createLeague({ ...f, name: f.name.trim() })}/overview`)); }}>
     <Field label="League name"><input required maxLength={40} value={f.name} onInput={(e) => setF({ ...f, name: e.target.value })} /></Field>
     <div class="field"><span>Teams</span><div class="stepper"><Btn aria-label="Fewer teams" disabled={f.teamCount <= 2} onClick={() => setF({ ...f, teamCount: f.teamCount - 1 })}><Icon name="minus" /></Btn><Tiles n={f.teamCount} /><Btn aria-label="More teams" disabled={f.teamCount >= 20} onClick={() => setF({ ...f, teamCount: f.teamCount + 1 })}><Icon name="plus" /></Btn></div></div>
     <Field label="Season" hint={f.season === next ? null : 'Practice league: uses the finished season’s real stats, good for a mock draft.'}><select value={f.season} onChange={(e) => setF({ ...f, season: Number(e.target.value) })}><option value={next}>{next}</option><option value={next - 1}>{next - 1} (practice)</option></select></Field>
-    <p class="muted">Starts with 7 HR players and 1 HBP player per team, 1 point each. You can change all of it later.</p>
+    <div class="field"><span>Rosters</span><Seg label="Roster style" value={f.style} onChange={(style) => setF({ ...f, style })} options={[['any', 'Any position'], ['full', 'Full lineup']]} />
+      <small>{f.style === 'full' ? 'Draft a real lineup: C, 1B, 2B, 3B, SS, 3 OF, DH and 1 HBP player.' : 'Draft any 7 HR players and 1 HBP player.'} You can change this before the draft.</small></div>
     <button class="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create league'}</button></form></Sheet>;
 }
 
