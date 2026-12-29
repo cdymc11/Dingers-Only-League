@@ -126,7 +126,7 @@ export function Players({ ctx }) {
   const any = rows.length, count = ours ? 'Pts' : T;
   rows = rank(rows, 'by').filter((r) => words.every((w) => flat(`${r.name} ${stats.players[r.id]?.[1] || ''}`).includes(w))).slice(0, 100);
   const note = [sort === 'every' && `${type === 'hr' ? 'At-bats for each home run' : 'Trips to the plate for each hit by pitch'}, so lower is better.`, min > 1 && `Needs at least ${min} ${type === 'hr' ? 'at-bats' : 'trips'}.`, sort === 'pace' && 'Full-season total at the current rate.', sort === 'proj' && 'Assumes rookies play regularly.',
-    ours && way && !['month', 'proj', 'prior'].includes(sort) && 'Counts the whole season, not only days on the team.'].filter(Boolean).join(' ');
+    ours && way && !['month', 'proj', 'prior'].includes(sort) && 'Counts every game, not only days on the team.'].filter(Boolean).join(' ');
   return wrap(<section>
     <input class="search" type="search" placeholder="Search players or MLB teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     <Seg label="Who" value={scope} onChange={setScope} options={[['league', 'Our league'], ['free', 'Available'], ['mlb', 'All MLB']]} />

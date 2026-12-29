@@ -180,6 +180,8 @@ test('player sorts match the player card', () => {
   const keys = (t, d) => sorts(t, st, d).map((w) => w.key);
   assert(keys('hr', '2027-05-30').includes('pace') && !keys('hr', '2027-04-03').includes('pace') && !keys('hr', '2027-12-01').includes('pace'), 'pace only midseason');
   assert(!keys('hbp', '2027-05-30').includes('far'));
+  assert.deepEqual([keys('hr', '2027-05-30').filter((k) => ['Apr', 'May', 'Jun'].includes(k)), v('Apr'), v('May'), v('May', 1, 'hbp'), v('May', 2)], [['Apr', 'May'], 2, 1, 1, 0], 'months so far');
+  assert(!sorts('hr', st, '2027-03-01').some((w) => w.group === 'By month'), 'no months before Opening Day');
   assert.deepEqual([splits(det.splits[1], 'hr').tries, splits(det.splits[1], 'hbp').tries], [30, 50]);
   assert.deepEqual([enoughTries(st, '2027-04-10'), enoughTries(st, '2027-12-01')], [10, 183]);
 });

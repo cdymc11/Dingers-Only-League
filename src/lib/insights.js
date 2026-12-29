@@ -1,5 +1,5 @@
 // Pace, streaks, splits and distances. Like scoring, all of it is worked out from dated events.
-import { daysBetween } from './scoring.js';
+import { byMonth, daysBetween } from './scoring.js';
 
 const col = (type) => (type === 'hr' ? 1 : 2);
 const lastDayOf = (stats, today) => (today < stats.seasonEnd ? today : stats.seasonEnd);
@@ -49,6 +49,8 @@ export function sorts(type, stats, today) {
     { key: 'a', name: 'Away', head: 'Away', group: 'Where they come from', detail: true },
     { key: 'vl', name: 'Off lefties', head: 'Lefties', group: 'Where they come from', detail: true },
     { key: 'vr', name: 'Off righties', head: 'Righties', group: 'Where they come from', detail: true },
+    // The same months as the chart on the player card, up to the current one.
+    ...(today < stats.seasonStart ? [] : byMonth([], stats, today)).map(({ label }) => ({ key: label, name: label, head: label, group: 'By month' })),
     { key: 'proj', name: 'Preseason projection', head: 'Proj', group: 'Before this season' },
     { key: 'prior', name: 'Last season', head: `${year - 1}`, group: 'Before this season' },
   ].filter(Boolean);
@@ -60,8 +62,10 @@ export function sortValue(key, id, type, stats, detail, today) {
   if (key === 'proj' || key === 'prior') return stats[key]?.[id]?.[i] ?? null;
   if (key === 'far') return Math.max(0, ...(detail?.hr?.[id] || []).map((h) => h[1] || 0)) || null;
   if (key === 'pace' || key === 'last' || key === 'multi') return form(events, type, stats, today)[key];
+  const month = byMonth((events || []).map((e) => [e[0], e[i + 1]]), stats, today).find((m) => m.label === key);
+  if (month) return month.n;
   const cut = splits(detail?.splits?.[id], type);
-  return key === 'every' ? cut?.every ?? null : cut?.[key].n ?? null;
+  return key === 'every' ? cut?.every ?? null : cut?.[key]?.n ?? null;
 }
 
 // Someone who homers in his only at-bat shouldn't lead the majors, so rates need about one try for each day of the season.
