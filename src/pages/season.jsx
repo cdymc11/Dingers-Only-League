@@ -4,7 +4,7 @@ import { LOGOS, LOGO_KEYS, logoColor, logoOf } from '../lib/logos.js';
 import { enoughTries, form, longest, sortValue, sorts, splits } from '../lib/insights.js';
 import { useDetail } from '../stats.js';
 import { addDays, byMonth, countBetween, last30, latest, losingText, ordinal, projected, rosterOrder, spotPoints, standings, rank } from '../lib/scoring.js';
-import { Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
+import { Kay, Badge, Bars, Btn, Card, Empty, Face, Field, Icon, Loading, Seg, Sheet, Shell, Tabs, Tiles, Top, plural, shortDate, useSave } from '../ui.jsx';
 import { Field as Diamond, canStand } from '../field.jsx';
 import { SPOTS, placeName, placeOf, roomFor } from '../lib/lineup.js';
 import { MoveLog } from './more.jsx';
@@ -29,10 +29,10 @@ export function HomeTop({ ctx }) {
 
 const counted = ({ stats, games, today }) => shortDate(stats.lastDay > today ? today : games[today] ? today : stats.lastDay);
 
-function Rows({ ctx, rows, head, cells, tight }) {
+function Rows({ ctx, rows, head, cells, tight, lead }) {
   return <ol class={tight ? 'board tight' : 'board'}><li class="cols" aria-hidden="true"><span class="rk">#</span><span>Team</span>{head.map((h) => <span key={h}>{h}</span>)}<span class="go-gap" /></li>
     {rows.map((r) => <li key={r.team.id} class={[ctx.myTeam?.id === r.team.id && 'mine', r.status === 'lose' && 'loses'].filter(Boolean).join(' ')}><button type="button" onClick={() => go(`/l/${ctx.id}/team/${r.team.id}`)}>
-      <span class="rk">{r.rank}</span><Badge team={r.team} /><span class="who"><b>{r.team.name}</b><small>{r.team.owner || 'No owner yet'}{r.status === 'lose' && <span class="sr">, losing spot</span>}</small></span>
+      <span class="rk">{r.rank}</span><Badge team={r.team} k={r.status === 'lose'} /><span class="who"><b>{lead && r.rank === 1 && r.points > 0 ? <span class="swoosh">{r.team.name}</span> : r.team.name}</b><small>{r.team.owner || 'No owner yet'}{r.status === 'lose' && <span class="sr">, losing spot</span>}</small></span>
       {cells(r).map((c, i) => <span key={i} class="num">{c}</span>)}<Tiles small n={r.points} /><Icon name="go" /></button></li>)}</ol>;
 }
 
@@ -45,7 +45,7 @@ export function Home({ ctx, tab }) {
   const now = standings(teams, spots, stats, settings);
   if (drafting) {
     const open = teams.filter((t) => !t.ownerUid).length;
-    return wrap(<><div class="card callout"><h2>{draft?.status === 'active' || draft?.status === 'paused' ? 'The draft is on' : 'Draft day is next'}</h2>
+    return wrap(<><div class="card callout"><h2>{draft?.status === 'active' || draft?.status === 'paused' ? draft.status === 'paused' ? 'Rain delay' : 'The draft is on' : 'Draft day is next'}</h2>
       <p>{open ? `${plural(open, 'team')} still ${open === 1 ? 'needs' : 'need'} an owner.` : 'Every team has an owner.'}</p>
       <div class="row-btns"><Btn kind="primary" onClick={() => go(`/l/${id}/draft`)}>{draft?.status === 'active' ? 'Go to the draft' : 'See the draft'}</Btn><Btn onClick={() => go(`/l/${id}/people`)}>Invite friends</Btn></div>
       {isCommish && !spots.length && <p class="muted">Set your scoring and rosters under League, then Commissioner.</p>}</div>
@@ -53,8 +53,8 @@ export function Home({ ctx, tab }) {
   }
   const range = last30(stats, today), month = standings(teams, spots, stats, settings, range), of = (l, r) => l.find((x) => x.team.id === r.team.id), news = latest(spots, stats, settings, 5);
   return wrap(<><Seg label="Which points" value={view} onChange={setView} options={[['season', 'Season'], ['month', 'Last 30 days'], ['projected', 'Projected']]} />
-    {view === 'season' && <><Rows ctx={ctx} tight rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
-      <p class="key-line"><i />Losing places: {losingText(settings, teams.length)}</p></>}
+    {view === 'season' && <><Rows ctx={ctx} tight lead rows={now} head={['Behind', '30 days', 'Pts']} cells={(r) => [Math.round((now[0].points - r.points) * 100) / 100, of(month, r).points]} />
+      <p class="key-line"><Kay />Losing places: {losingText(settings, teams.length)}</p></>}
     {view === 'month' && <><Rows ctx={ctx} rows={month.map((r) => ({ ...r, status: null }))} head={['HR', 'HBP', 'Pts']} cells={(r) => [r.hr, r.hbp]} />
       <p class="muted">Points from {shortDate(range.since)} to {shortDate(range.through)}. This doesn’t decide who wins or loses.</p></>}
     {view === 'projected' && <><Rows ctx={ctx} rows={projected(teams, spots, stats, settings, today)} head={['Now', 'Finish']} cells={(r) => [of(now, r).points]} />
@@ -135,7 +135,7 @@ export function Recent({ ctx }) {
   const past = stats && today > stats.seasonEnd;
   const [span, setSpan] = useState('today');
   if (!stats) return <Shell ctx={ctx} top={top}><Loading text="Loading recent games" /></Shell>;
-  if (today < stats.seasonStart) return <Shell ctx={ctx} top={top}><Empty title="No games yet">The {league.season} season starts {shortDate(stats.seasonStart)}.</Empty></Shell>;
+  if (today < stats.seasonStart) return <Shell ctx={ctx} top={top}><Empty title="No first pitch yet">The {league.season} season starts {shortDate(stats.seasonStart)}.</Empty></Shell>;
   const end = past ? stats.seasonEnd : today;
   const dow = new Date(end + 'T12:00:00Z').getUTCDay();
   const range = { today: [end, end], yesterday: [addDays(end, -1), addDays(end, -1)], week: [addDays(end, -((dow + 6) % 7)), end] }[span];

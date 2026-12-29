@@ -5,7 +5,7 @@ import { baseballToday } from '../lib/mlb.js';
 import { useStats } from '../stats.js';
 import { Badge, Btn, Empty, Icon, Loading, Top, useSave } from '../ui.jsx';
 import { Home, MovesPage, Players, Recent, TeamPage, PlayerSheet, Longest } from './season.jsx';
-import { Draft, useAutoDraft } from './draft.jsx';
+import { CaughtLooking, Draft, useAutoDraft } from './draft.jsx';
 import { LeaguePage, History, Rules, People } from './more.jsx';
 import { Commish } from './commish.jsx';
 
@@ -22,7 +22,7 @@ export function League({ id, tab, arg, sub, user, leagues }) {
   // Quick taps build on each other instead of on whatever was last drawn.
   const queueNow = useRef(null);
   const setQueue = (q) => { queueNow.current = q; showQueue(q); };
-  const editQueue = async (teamId, fn) => { if (!queueNow.current) throw new Error('Your queue is still loading. Try again in a moment.'); const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
+  const editQueue = async (teamId, fn) => { if (!queueNow.current) throw new Error('Your on deck list is still loading. Try again in a moment.'); const q = fn(queueNow.current); setQueue(q); return db.saveQueue(id, teamId, q); };
   const onScreen = useRef(); onScreen.current = d.draft;
   const watch = useRef(), step = d.draft?.status, inRoom = tab === 'draft';
   useEffect(() => {
@@ -69,6 +69,7 @@ export function League({ id, tab, arg, sub, user, leagues }) {
 
   return <>
     <Page ctx={ctx} tab={tab} arg={arg} sub={sub} />
+    <CaughtLooking key={id} ctx={ctx} />
     <nav class="tabs" aria-label="Main">{nav.map(([k, t, to]) => <a key={k} href={`#/l/${id}/${to || k}`} aria-current={on === k ? 'page' : undefined}><Icon name={k} />{t}</a>)}</nav>
     {player && <PlayerSheet ctx={ctx} {...player} onClose={() => setPlayer(null)} />}
   </>;

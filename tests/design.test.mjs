@@ -26,7 +26,7 @@ test('controls are easy to see and hit', () => {
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);
   const ratio = (a, b) => { const [x, y] = [lum(hex(a)), lum(hex(b))].sort((m, n) => n - m); return (x + .05) / (y + .05); };
   for (const on of ['card', 'bg']) assert.ok(ratio('edge', on) >= 3, `outline on ${on}`);
-  for (const [t, on] of [['dim', 'bg'], ['dim', 'card'], ['dim', 'tint'], ['dim', 'pink'], ['cream-dim', 'cream'], ['red', 'cream'], ['red', 'card'], ['navy', 'card'], ['card', 'navy'], ['card', 'red']]) assert.ok(ratio(t, on) >= 4.5, `${t} on ${on}`);
+  for (const [t, on] of [['dim', 'bg'], ['dim', 'card'], ['dim', 'tint'], ['dim', 'paper'], ['dim', 'pink'], ['cream-dim', 'cream'], ['red', 'cream'], ['red', 'card'], ['navy', 'card'], ['card', 'navy'], ['card', 'red']]) assert.ok(ratio(t, on) >= 4.5, `${t} on ${on}`);
   assert.match(root, /--tap: 44px/);
 });
 test('one way to separate details, no inline spacing', () => {

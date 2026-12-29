@@ -56,7 +56,7 @@ export function History({ ctx }) {
 
 export function MoveLog({ ctx, onUndo, teamId }) {
   const list = ctx.moves.filter((m) => !teamId || m.teamId === teamId).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
-  if (!list.length) return <Empty title="No moves yet">Every roster change shows up here.</Empty>;
+  if (!list.length) return <Empty title="No calls to the bullpen">Every roster change shows up here.</Empty>;
   return <ul class="list card flush">{list.map((m) => <li key={m.id} class="prow"><Badge team={ctx.teamOf[m.teamId]} /><div class="who"><b>{m.in.name} in, {m.out.name} out</b><small>{ctx.teamOf[m.teamId]?.name}, {shortDate(m.date)}, {placeName(placeOf(m))}</small></div>{onUndo && <Btn kind="mini" aria-label={`Undo ${m.in.name} for ${m.out.name}`} onClick={() => onUndo(m)}>Undo</Btn>}</li>)}</ul>;
 }
 

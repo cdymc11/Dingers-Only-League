@@ -99,7 +99,7 @@ function Moves({ ctx, teamId = '' }) {
   const team = ctx.teamOf[f.team], mine = spots.filter((s) => s.teamId === f.team && !s.droppedOn), out = mine.find((s) => s.id === f.out);
   const used = moves.filter((m) => m.teamId === f.team).length;
   const warn = [team && used >= settings.maxMoves && `${team.name} has used all ${settings.maxMoves} of its moves.`, settings.moveDeadline && f.date > settings.moveDeadline && `This is after the ${shortDate(settings.moveDeadline)} deadline.`].filter(Boolean).join(' ');
-  if (ctx.draft?.status !== 'done' && !spots.length) return <Empty title="No moves yet">Moves open once your teams have players.</Empty>;
+  if (ctx.draft?.status !== 'done' && !spots.length) return <Empty title="No calls to the bullpen">Moves open once your teams have players.</Empty>;
   return <><div class="card"><h3>Make a move</h3>
     <Field label="Team"><select value={f.team} onChange={(e) => setF({ ...f, team: e.target.value, out: '' })}><option value="">Choose a team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
     <Field label="Dropping"><select value={f.out} disabled={!team} onChange={(e) => setF({ ...f, out: e.target.value })}><option value="">Choose a player</option>{mine.map((s) => <option key={s.id} value={s.id}>{s.name} ({placeName(placeOf(s))})</option>)}</select></Field>

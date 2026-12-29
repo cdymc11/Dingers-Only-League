@@ -36,18 +36,23 @@ export const Field = ({ label, hint, children }) => <label class="field"><span>{
 
 export function Seg({ value, onChange, options, label, under, disabled }) {
   return <div class={under ? 'subtabs' : 'seg'} role="group" aria-label={label}>{options.map(([v, t]) =>
-    <button type="button" disabled={disabled} key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>;
+    <button type="button" disabled={disabled} key={v} aria-pressed={v === value} onClick={() => onChange(v)}><span>{t}</span></button>)}</div>;
 }
 
-export function Sheet({ title, sub, art, onClose, children }) {
+// A backwards K, the scorekeeper's mark for a batter who struck out without swinging, drawn like the signs fans hang up.
+// It only ever means something bad: time ran out on a pick, or a losing place. Words nearby always say which.
+export const Kay = ({ big }) => <span class={'kay' + (big ? ' big' : '')} aria-hidden="true"><b>K</b></span>;
+
+// `sign` is a small card in the middle of the screen with no header of its own.
+export function Sheet({ title, sub, art, sign, onClose, children }) {
   const ref = useRef();
   useEffect(() => {
     const d = ref.current; d.showModal();
     document.body.classList.add('locked');
     return () => { document.body.classList.remove('locked'); d.close(); };
   }, []);
-  return <dialog ref={ref} class="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
-    <div class="sheet-in"><header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{art}<button type="button" class="x" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>{children}</div>
+  return <dialog ref={ref} class={sign ? 'sheet sign' : 'sheet'} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
+    <div class="sheet-in">{!sign && <header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{art}<button type="button" class="x" aria-label="Close" onClick={onClose}><Icon name="close" /></button></header>}{children}</div>
   </dialog>;
 }
 
@@ -57,7 +62,8 @@ export function Confirm({ title, text, action, danger, onYes, onClose }) {
     <div class="row-btns"><Btn onClick={onClose}>Cancel</Btn><Btn kind={danger ? 'danger' : 'primary'} busy={busy} onClick={async () => (await run(onYes)) && onClose()}>{action}</Btn></div></Sheet>;
 }
 
-export const Badge = ({ team, size = '' }) => { const [, bg, art] = LOGOS[logoOf(team?.emblem)]; return <span class={'emblem ' + size} style={{ background: bg }} aria-hidden="true"><svg viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: art }} /></span>; };
+// `k` pins a backwards K to the corner of the logo.
+export const Badge = ({ team, size = '', k }) => { const [, bg, art] = LOGOS[logoOf(team?.emblem)]; if (k) return <span class="with-k"><Badge team={team} size={size} /><Kay /></span>; return <span class={'emblem ' + size} style={{ background: bg }} aria-hidden="true"><svg viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: art }} /></span>; };
 
 // Big condensed score.
 export const Tiles = ({ n, small }) => <b class={'tiles' + (small ? ' small' : '')}>{n}</b>;
@@ -92,7 +98,7 @@ const ICONS = {
   close: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
 };
 export const Icon = ({ name }) => <svg class={name === 'go' || name === 'out' ? 'ic go' : 'ic'} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
-export const Tabs = ({ items, on, label = 'Section' }) => <nav class="subtabs" aria-label={label}>{items.map(([k, t, href]) => <a key={k} href={href} aria-current={k === on ? 'page' : undefined}>{t}</a>)}</nav>;
+export const Tabs = ({ items, on, label = 'Section' }) => <nav class="subtabs" aria-label={label}>{items.map(([k, t, href]) => <a key={k} href={href} aria-current={k === on ? 'page' : undefined}><span>{t}</span></a>)}</nav>;
 export const Card = ({ title, more, href, children }) => <section class="card flush"><div class="card-head"><h2>{title}</h2>{more && <a class="link" href={href}>{more}</a>}</div>{children}</section>;
 
 // Every kind of spot on a team and how many are open. 'all' means wherever there's room.
@@ -139,7 +145,7 @@ export function PlayerPicker({ stats, taken, type, fits, override, onPick, actio
     <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span class="w-star" />}{onPick && <span class="w-act" />}</div>
     <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(', ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
-      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type, ...(homeSpot(p.pos) ? { slot: homeSpot(p.pos) } : {}) })}><Icon name="star" /></button>}
+      {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Put ${p.name} on deck`} onClick={() => onQueue({ id: p.id, name: p.name, type, ...(homeSpot(p.pos) ? { slot: homeSpot(p.pos) } : {}) })}><Icon name="star" /></button>}
       {onPick && <Btn kind="mini primary" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
     {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}</div>
   </div>;
