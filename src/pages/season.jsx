@@ -212,23 +212,25 @@ export function PlayerSheet({ ctx, playerId, name, spot, onClose }) {
   const type = s?.type || (tot.hbp > tot.hr ? 'hbp' : 'hr'), i = type === 'hr' ? 1 : 2, range = last30(stats, today);
   const month = countBetween(stats, playerId, range.since, null, range.through)[type];
   const detail = useDetail(stats), f = stats?.lastDay && form(stats.events[playerId], type, stats, today), cut = detail && splits(detail.splits[playerId], type);
-  const T = type.toUpperCase(), how = (d) => (detail && detail.hr[playerId] || []).filter((h) => h[0] === d);
-  return <Sheet title={p?.[0] || name} onClose={onClose} sub={<>{p?.slice(1).filter(Boolean).join(', ')}{s && <><br />{s.droppedOn ? 'Was on' : 'On'} {teamOf[s.teamId]?.name}, {s.type.toUpperCase()} slot</>}</>} art={<Face mlb={p?.[1]} size="xl" />}>
-    <div class="stats"><div><Tiles n={tot.hr} /><small>Home runs</small></div><div><Tiles n={tot.hbp} /><small>Hit by pitch</small></div><div><Tiles n={month} /><small>{type.toUpperCase()}, 30 days</small></div>{s && <div><Tiles n={spotPoints(s, stats, settings)} /><small>Points for team</small></div>}</div>
-    {f && f.total > 0 && <Card title="Pace and streaks"><div class="stats three">
-      <div><Tiles n={f.over ? proj?.[i - 1] ?? '–' : f.pace ?? '–'} /><small>{f.over ? 'Was projected' : 'On pace for'}</small></div><div><Tiles n={cut?.every ?? '–'} /><small>{type === 'hr' ? 'At-bats' : 'Trips'} per {T}</small></div><div><Tiles n={f.over ? shortDate(f.last) : f.since} /><small>{f.over ? `Last ${T}` : `Days since last ${T}`}</small></div></div>
-      <p class="muted">{f.wait > 0 && `Longest wait between ${T}s: ${plural(f.wait, 'day')}. `}{f.multi > 0 && `Two or more in a day: ${plural(f.multi, 'time')}.`}</p></Card>}
-    {cut?.n > 0 && <Card title={type === 'hr' ? 'Where they come from' : 'Where the plunkings come from'}><Split type={type} a={['Home', cut.h]} b={['Away', cut.a]} /><Split type={type} a={['Off lefties', cut.vl]} b={['Off righties', cut.vr]} /></Card>}
-    {log.length > 0 && stats && <Card title={type === 'hr' ? 'Home runs by month' : 'Hit by pitch by month'}><Bars label="By month" rows={byMonth(log.map((e) => [e[0], e[i]]), stats, today)} /></Card>}
-    <p>{s ? (s.addedOn || s.droppedOn) && `${teamOf[s.teamId]?.name} ${s.droppedOn ? 'had' : 'has had'} him${s.addedOn ? ` since ${shortDate(s.addedOn)}` : ''}${s.droppedOn ? ` until ${shortDate(s.droppedOn)}` : ''}. ` : 'Not on a team in your league. '}Last season: {prior[0]} HR, {prior[1]} HBP.{proj && ` Preseason projection: ${proj[0]} HR, ${proj[1]} HBP${proj[2] !== undefined ? ' if he plays regularly' : ''}.`}</p>
-    <Card title="Every HR and HBP">{log.length ? <ul class="list log">{log.map(([d, h, b]) => <li key={d}><span>{shortDate(d)}</span><span>{[h && `${h > 1 ? h + ' ' : ''}HR`, b && `${b > 1 ? b + ' ' : ''}HBP`].filter(Boolean).join(', ')}</span><small>{!s ? '' : !counts(d) ? 'not on team' : (s.type === 'hr' ? h : b) ? 'counted' : ''}</small>{how(d).map((x, k) => <p key={k}>{describe(x)}</p>)}</li>)}</ul> : <p class="muted pad">None yet this season.</p>}</Card>
+  const T = type.toUpperCase(), team = s && teamOf[s.teamId]?.name, [all, setAll] = useState(false);
+  // One line per home run when we know the details, otherwise one line per day.
+  const lines = log.flatMap(([d, h, b]) => { const how = (detail?.hr[playerId] || []).filter((x) => x[0] === d); return [
+    ...(how.length === h ? how.map((x) => [d, ['HR', [x[1] && `${x[1]} ft`, x[4] && `off ${x[4]}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')]) : h ? [[d, h > 1 ? `${h} HR` : 'HR']] : []),
+    ...(b ? [[d, b > 1 ? `${b} HBP` : 'HBP']] : [])]; });
+  const facts = [
+    f?.total > 0 && !f.over && f.pace !== null && ['On pace for', `${f.pace} ${T}`],
+    cut?.every && [`${type === 'hr' ? 'At-bats' : 'Trips'} per ${T}`, cut.every],
+    f?.last && [`Last ${T}`, shortDate(f.last)],
+    proj && [proj[2] !== undefined ? 'Projected as a regular' : 'Projected', `${proj[i - 1]} ${T}`],
+    ['Last season', `${prior[i - 1]} ${T}`]].filter(Boolean);
+  return <Sheet title={p?.[0] || name} onClose={onClose} sub={<>{p?.slice(1).filter(Boolean).join(', ')}<br />{!s ? 'Available' : s.droppedOn ? `Was on ${team} until ${shortDate(s.droppedOn)}` : team + (s.addedOn ? ` since ${shortDate(s.addedOn)}` : '')}</>} art={<Face mlb={p?.[1]} size="xl" />}>
+    <div class="stats brief"><div><Tiles n={tot.hr} /><small>HR</small></div><div><Tiles n={tot.hbp} /><small>HBP</small></div><div><Tiles n={month} /><small>30 days</small></div>{s && <div><Tiles n={spotPoints(s, stats, settings)} /><small>Points</small></div>}</div>
+    <dl class="facts card">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    {cut?.n > 0 && <div class="card halves"><Split a={['Home', cut.h.n]} b={['Away', cut.a.n]} /><Split a={['Off lefties', cut.vl.n]} b={['Off righties', cut.vr.n]} /></div>}
+    {log.length > 0 && stats && <Card title={`${T} by month`}><Bars label="By month" rows={byMonth(log.map((e) => [e[0], e[i]]), stats, today)} /></Card>}
+    {lines.length > 0 && <Card title="Game log"><ul class="list log">{(all ? lines : lines.slice(0, 5)).map(([d, what], n) => <li key={n}><span>{shortDate(d)}</span><span>{what}</span>{s && !counts(d) && <small>Not on team</small>}</li>)}</ul>
+      {!all && lines.length > 5 && <button type="button" class="more" onClick={() => setAll(true)}>Show all {lines.length}</button>}</Card>}
   </Sheet>;
 }
 
-// "412 ft, 107 mph, off Rhett Lowder’s slider in the 3rd"
-const describe = ([, feet, mph, pitch, pitcher, inning]) => [feet && `${feet} ft`, mph && `${mph} mph`, pitcher && `${pitch.toLowerCase() || 'pitch'} from ${pitcher}${inning ? `, ${ordinal(inning)} inning` : ''}`].filter(Boolean).join(', ');
-
-function Split({ type, a, b }) {
-  const rate = ({ every }) => (every ? `1 every ${every} ${type === 'hr' ? 'at-bats' : 'trips'}` : 'None yet');
-  return <div class="halves"><p><b>{a[0]}</b><b>{b[0]}</b></p><p class="big"><b>{a[1].n}</b><span class="split" aria-hidden="true">{a[1].n > 0 && <i style={{ flex: a[1].n }} />}{b[1].n > 0 && <i class="b" style={{ flex: b[1].n }} />}</span><b>{b[1].n}</b></p><p><small>{rate(a[1])}</small><small>{rate(b[1])}</small></p></div>;
-}
+const Split = ({ a, b }) => <p><span>{a[0]}</span><b>{a[1]}</b><span class="split" aria-hidden="true">{a[1] > 0 && <i style={{ flex: a[1] }} />}{b[1] > 0 && <i class="b" style={{ flex: b[1] }} />}</span><b>{b[1]}</b><span>{b[0]}</span></p>;
