@@ -221,6 +221,7 @@ export function PlayerSheet({ ctx, playerId, name, spot, onClose }) {
     f?.total > 0 && !f.over && f.pace !== null && ['On pace for', `${f.pace} ${T}`],
     cut?.every && [`${type === 'hr' ? 'At-bats' : 'Trips'} per ${T}`, cut.every],
     f?.last && [`Last ${T}`, shortDate(f.last)],
+    f?.wait > 0 && [`Longest wait between ${T}s`, plural(f.wait, 'day')],
     proj && [proj[2] !== undefined ? 'Projected as a regular' : 'Projected', `${proj[i - 1]} ${T}`],
     ['Last season', `${prior[i - 1]} ${T}`]].filter(Boolean);
   return <Sheet title={p?.[0] || name} onClose={onClose} sub={<>{p?.slice(1).filter(Boolean).join(', ')}<br />{!s ? 'Available' : s.droppedOn ? `Was on ${team} until ${shortDate(s.droppedOn)}` : team + (s.addedOn ? ` since ${shortDate(s.addedOn)}` : '')}</>} art={<Face mlb={p?.[1]} size="xl" />}>

@@ -11,8 +11,10 @@ export function form(events, type, stats, today) {
   const total = days.reduce((n, e) => n + e[i], 0);
   const gone = daysBetween(stats.seasonStart, end) + 1, length = daysBetween(stats.seasonStart, stats.seasonEnd) + 1;
   const over = today > stats.seasonEnd;
+  let wait = 0;
+  for (let k = 1; k < days.length; k++) wait = Math.max(wait, daysBetween(days[k - 1][0], days[k][0]));
   const since = days.length ? daysBetween(days.at(-1)[0], end) : null;
-  return { total, over, pace: over || gone < 14 ? null : Math.round((total * length) / gone), since, last: days.at(-1)?.[0] || null, multi: days.filter((e) => e[i] > 1).length };
+  return { total, over, pace: over || gone < 14 ? null : Math.round((total * length) / gone), since, last: days.at(-1)?.[0] || null, wait: Math.max(wait, since || 0), multi: days.filter((e) => e[i] > 1).length };
 }
 
 // Home/away and lefty/righty. A home run rate uses at-bats; a hit-by-pitch isn't an at-bat, so its rate uses plate appearances.

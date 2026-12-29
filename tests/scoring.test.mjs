@@ -140,11 +140,12 @@ test('logos: enough for the biggest league, saveable, and old emoji still show',
   assert.equal(freeLogo([{ emblem: 'moon' }, { emblem: 'velo' }]), 'gone');
 });
 
-test('pace and days since the last one', () => {
+test('pace, days since and longest wait', () => {
   const st = { seasonStart: '2027-04-01', seasonEnd: '2027-09-27' }; // 180 days
   const ev = [['2027-04-10', 1, 0], ['2027-05-10', 2, 0], ['2027-05-12', 0, 1]];
-  assert.deepEqual(form(ev, 'hr', st, '2027-05-30'), { total: 3, over: false, pace: 9, since: 20, last: '2027-05-10', multi: 1 });
+  assert.deepEqual(form(ev, 'hr', st, '2027-05-30'), { total: 3, over: false, pace: 9, since: 20, last: '2027-05-10', wait: 30, multi: 1 });
   assert.equal(form(ev, 'hr', st, '2027-04-12').pace, null, 'too early');
+  assert.equal(form(ev, 'hr', st, '2027-07-10').wait, 61, 'a drought still going counts');
   const done = form(ev, 'hr', st, '2027-12-01');
   assert.deepEqual([done.over, done.pace, done.since], [true, null, 140]);
   assert.deepEqual([form([], 'hr', st, '2027-05-30').total, form([], 'hr', st, '2027-05-30').since], [0, null]);
