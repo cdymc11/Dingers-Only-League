@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { friendly } from './db.js';
+import { LOGOS, logoOf } from './lib/logos.js';
 
 let pushToast = () => {};
 export const toast = (text, bad) => pushToast({ text, bad, at: Date.now() });
@@ -31,12 +32,12 @@ export const Btn = ({ kind = '', busy, children, ...p }) => <button type="button
 
 export const Field = ({ label, hint, children }) => <label class="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 
-export function Seg({ value, onChange, options, label }) {
-  return <div class="seg" role="group" aria-label={label}>{options.map(([v, t]) =>
+export function Seg({ value, onChange, options, label, under }) {
+  return <div class={under ? 'subtabs' : 'seg'} role="group" aria-label={label}>{options.map(([v, t]) =>
     <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>;
 }
 
-export function Sheet({ title, onClose, children }) {
+export function Sheet({ title, sub, art, onClose, children }) {
   const ref = useRef();
   useEffect(() => {
     const d = ref.current; d.showModal();
@@ -44,20 +45,40 @@ export function Sheet({ title, onClose, children }) {
     return () => { document.body.classList.remove('locked'); d.close(); };
   }, []);
   return <dialog ref={ref} class="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
-    <div class="sheet-in"><header><h2>{title}</h2><button type="button" class="x" aria-label="Close" onClick={onClose}>✕</button></header>{children}</div>
+    <div class="sheet-in"><header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{art}<button type="button" class="x" aria-label="Close" onClick={onClose}><Icon d="M6 6l12 12M18 6L6 18" /></button></header>{children}</div>
   </dialog>;
 }
 
 export function Confirm({ title, text, action, danger, onYes, onClose }) {
   const [busy, run] = useSave();
   return <Sheet title={title} onClose={onClose}><p>{text}</p>
-    <div class="row-btns"><Btn onClick={onClose}>Cancel</Btn><Btn kind={danger ? 'danger' : 'gold'} busy={busy} onClick={async () => (await run(onYes)) && onClose()}>{action}</Btn></div></Sheet>;
+    <div class="row-btns"><Btn onClick={onClose}>Cancel</Btn><Btn kind={danger ? 'danger' : 'primary'} busy={busy} onClick={async () => (await run(onYes)) && onClose()}>{action}</Btn></div></Sheet>;
 }
 
-export const Badge = ({ team, size = '' }) => <span class={'emblem ' + size} style={{ background: team?.color || '#334' }} aria-hidden="true">{team?.emblem || '⚾'}</span>;
+export const Badge = ({ team, size = '' }) => { const [, bg, art] = LOGOS[logoOf(team?.emblem)]; return <span class={'emblem ' + size} style={{ background: bg }} aria-hidden="true"><svg viewBox="0 0 100 100" dangerouslySetInnerHTML={{ __html: art }} /></span>; };
 
-// Hand-hung scoreboard numbers.
-export const Tiles = ({ n, small }) => <span class={'tiles' + (small ? ' small' : '')} aria-label={String(n)}>{String(n).split('').map((c, i) => <i key={i} class={c === '.' ? 'dot' : ''} aria-hidden="true">{c}</i>)}</span>;
+// Big condensed score.
+export const Tiles = ({ n, small }) => <b class={'tiles' + (small ? ' small' : '')}>{n}</b>;
+
+// A drawn player in his team's cap color. No photos or MLB logos.
+const CAPS = { ARI: '#a71930', AZ: '#a71930', ATL: '#13274f', BAL: '#df4601', BOS: '#bd3039', CHC: '#0e3386', CWS: '#27251f', CHW: '#27251f', CIN: '#c6011f', CLE: '#0c2340', COL: '#33006f', DET: '#0c2c56', HOU: '#eb6e1f', KC: '#004687', LAA: '#ba0021', LAD: '#1a5fb4', MIA: '#00a3e0', MIL: '#12284b', MIN: '#002b5c', NYM: '#ff5910', NYY: '#1a2b4c', ATH: '#1f5a3c', OAK: '#1f5a3c', PHI: '#c22032', PIT: '#e0a912', SD: '#4a3227', SF: '#ee6a24', SEA: '#0c5c5c', STL: '#c41e3a', TB: '#0c2c56', TEX: '#003278', TOR: '#134a8e', WSH: '#ab0003' };
+export const Face = ({ mlb, size = '' }) => { const c = CAPS[mlb] || '#7a7568'; return <span class={'face ' + size} aria-hidden="true"><svg viewBox="0 0 40 40">
+  <path d="M5 40Q6 29 16 28H24Q34 29 35 40Z" fill={c} /><rect x="16" y="22" width="8" height="8" fill="#a8a296" /><ellipse cx="20" cy="18" rx="7.2" ry="8.6" fill="#bdb7aa" /><path d="M12.4 15Q12.6 6.8 20 6.8Q27.4 6.8 27.6 15ZM12 14.6H28Q31 14.8 30 17Q22 15.4 12 16.4Z" fill={c} /></svg></span>; };
+
+// The cream band across the top of every screen.
+export const Top = ({ title, sub, back, left, right, children }) => <header class="top"><div class="top-row">
+  {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon d="M15 5l-7 7 7 7" /></button>}{left}
+  <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}</div>{children}</header>;
+// One league screen: header, tabs, then the page. `notice` is whatever the league needs to say first.
+export const Shell = ({ ctx, top, tabs, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main></>;
+export const Icon = ({ d }) => <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+export const Tabs = ({ items, on, label = 'Section' }) => <nav class="subtabs" aria-label={label}>{items.map(([k, t, href]) => <a key={k} href={href} aria-current={k === on ? 'page' : undefined}>{t}</a>)}</nav>;
+export const Card = ({ title, more, href, children }) => <section class="card flush"><div class="card-head"><h2>{title}</h2>{more && <a class="link" href={href}>{more}</a>}</div>{children}</section>;
+
+export function Bars({ rows, label }) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return <div class="bars" role="img" aria-label={`${label}: ${rows.map((r) => `${r.label} ${r.n}`).join(', ')}`}>{rows.map((r) => <div key={r.label}><b>{r.n}</b><i class={r.n === max ? 'hi' : ''} style={{ height: `${Math.round((r.n / max) * 66) + 2}px` }} /><span>{r.label}</span></div>)}</div>;
+}
 
 export const Empty = ({ title, children }) => <div class="empty"><h3>{title}</h3><p>{children}</p></div>;
 export const Loading = ({ text = 'Loading' }) => <div class="loading" role="status"><span class="ball" />{text}</div>;
@@ -85,17 +106,17 @@ export function PlayerPicker({ stats, taken, type, onPick, action = 'Add', draft
     .map(([id, p]) => { const j = stats.proj?.[id]; return { id: Number(id), name: p[0], mlb: p[1], pos: p[2], n: count(id), proj: j ? j[i] : null, maybe: j?.[2] !== undefined }; })
     .sort((a, b) => (current && b.n - a.n) || (b.proj ?? -1) - (a.proj ?? -1) || b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
   const queued = new Set((queue || []).map((x) => x.id));
-  return <div>
+  return <div class="picker">
     <input class="search" type="search" placeholder="Search players or teams" aria-label="Search players" value={q} onInput={(e) => setQ(e.target.value)} />
     {drafting && <label class="check"><input type="checkbox" checked={rookies} onChange={(e) => setRookies(e.target.checked)} />Rookies and part-timers only</label>}
-    <div class="cols"><span>{type.toUpperCase()}</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span style={{ minWidth: 40 }} />}{onPick && <span style={{ minWidth: 58 }} />}</div>
-    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
+    <div class="card flush"><div class="cols"><span>Player</span><span>{current ? stats.season : stats.season - 1}</span><span>Proj</span>{onQueue && <span style={{ minWidth: 40 }} />}{onPick && <span style={{ minWidth: 62 }} />}</div>
+    <ul class="list">{list.map((p) => <li key={p.id} class="prow"><Face mlb={p.mlb} /><div class="who"><b>{p.name}</b><small>{[p.mlb, p.pos].filter(Boolean).join(' · ')}</small>{p.maybe && p.proj > 0 && <small class="maybe">if he plays regularly</small>}</div>
       <span class="num">{p.n}</span><span class="num">{p.proj ?? '–'}</span>
       {onQueue && <button type="button" class="star" disabled={!queue} aria-pressed={queued.has(p.id)} aria-label={`Queue ${p.name}`} onClick={() => onQueue({ id: p.id, name: p.name, type })}>{queued.has(p.id) ? '★' : '☆'}</button>}
-      {onPick && <Btn kind="mini gold" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
-    {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}
+      {onPick && <Btn kind="mini primary" aria-label={`${action} ${p.name}`} onClick={() => onPick(p)}>{action}</Btn>}</li>)}</ul>
+    {!list.length && <Empty title="No players found">Check the spelling, or try just a last name.</Empty>}</div>
   </div>;
 }
 
 // Falls back to the front page when there is nowhere to go back to, such as a fresh launch.
-export const Back = () => <button type="button" class="link back" onClick={() => (history.length > 1 ? history.back() : (location.hash = '/'))}>‹ Back</button>;
+function goBack() { if (history.length > 1) history.back(); else location.hash = '/'; }

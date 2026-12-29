@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import '@fontsource/bebas-neue';
-import '@fontsource-variable/dm-sans';
+import '@fontsource-variable/roboto-condensed';
+import '@fontsource-variable/libre-franklin';
 import './styles.css';
 import * as db from './db.js';
 import { Loading, Toasts, toast } from './ui.jsx';
@@ -29,14 +29,14 @@ function App() {
   }, [user?.uid]);
 
   if (user === undefined) return <Loading text="Warming up" />;
-  const [page, a, b, c] = route;
+  const [page, a, b, c, e] = route;
   // An invite link survives sign-up: the address stays put until they're in.
   if (!user) return <Welcome invite={page === 'join' ? a : null} onUser={(name) => setUser((u) => u && { ...u, name })} />;
   if (page === 'join') return <Join key={a} code={a} />;
   if (!leagues) return <Loading text="Finding your leagues" />;
   if (page === 'account') return <Account user={user} leagues={leagues} onRename={(name) => setUser((u) => ({ ...u, name }))} />;
   if (page === 'alerts') return <Alerts />;
-  if (page === 'l' && a) return <League key={a} id={a} tab={b || 'standings'} arg={c} user={user} leagues={leagues} />;
+  if (page === 'l' && a) return <League key={a} id={a} tab={b || 'overview'} arg={c} sub={e} user={user} leagues={leagues} />;
   return <Home user={user} leagues={leagues} />;
 }
 navigator.serviceWorker?.addEventListener('message', (e) => { if (/^#\/l\//.test(e.data?.go)) location.hash = e.data.go; });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot } from '../src/lib/scoring.js';
+import { rosterOrder, losingText, ordinal, DEFAULT_SETTINGS, spotCount, standings, teamTotal, buildOrder, history, projectSpot, last30, latest, byMonth } from '../src/lib/scoring.js';
+import { LOGOS, LOGO_KEYS, logoOf, freeLogo } from '../src/lib/logos.js';
 import { chooseAuto, clockText } from '../src/lib/draft.js';
 import { projectAll } from '../src/lib/projections.js';
 import { applyDay, mergeDay, eventsFromBox, baseballToday, fetchDay } from '../src/lib/mlb.js';
@@ -113,4 +114,27 @@ test('roster order: draft order, then additions oldest first, dropped players ke
   // Rosters typed in by the commissioner go in the order they were entered; older ones by name.
   assert.equal(order([s('P', 5, null, { at: 200 }), s('Q', 6, null, { at: 100 }), s('A', 1, 3)]), 'AQP');
   assert.equal(order([s('D', 5, null), s('C', 6, null)]), 'CD');
+});
+
+test('last 30 days ends today, or with the season', () => {
+  assert.deepEqual(last30(stats, '2027-07-30'), { since: '2027-07-01', through: '2027-07-30' });
+  assert.equal(last30(stats, '2027-12-01').through, '2027-09-28');
+});
+
+test('latest dingers: only the right stat, only while on the team, newest first', () => {
+  const l = latest([spot(1, 'a'), spot(2, 'a', 'hr', { addedOn: '2027-06-01', droppedOn: '2027-08-01' }), spot(3, 'b', 'hbp')], stats, { ...S, hrPts: 2 });
+  assert.deepEqual(l.map((x) => [x.spot.playerId, x.day, x.n, x.total, x.points]), [[1, '2027-07-01', 1, 4, 2], [1, '2027-06-10', 2, 3, 4], [2, '2027-06-10', 1, 6, 2], [3, '2027-05-06', 2, 3, 2], [3, '2027-05-05', 1, 1, 1], [1, '2027-04-01', 1, 1, 2]]);
+});
+
+test('months: March joins April, future months stay out', () => {
+  const s = { seasonStart: '2027-03-25', seasonEnd: '2027-09-28' }, days = [['2027-03-26', 1], ['2027-04-02', 2], ['2027-06-10', 3]];
+  assert.deepEqual(byMonth(days, s, '2027-06-15'), [{ label: 'Mar/Apr', n: 3 }, { label: 'May', n: 0 }, { label: 'Jun', n: 3 }]);
+  assert.equal(byMonth(days, s, '2027-12-01').at(-1).label, 'Sep');
+});
+
+test('logos: enough for the biggest league, saveable, and old emoji still show', () => {
+  assert(LOGO_KEYS.length >= 20);
+  for (const [k, [name, color]] of Object.entries(LOGOS)) { assert(k.length <= 16 && name); assert.match(color, /^#[0-9a-f]{6}$/); }
+  assert.equal(logoOf('🚀'), 'rocket'); assert(LOGOS[logoOf('anything')]);
+  assert.equal(freeLogo([{ emblem: 'moon' }, { emblem: 'velo' }]), 'gone');
 });

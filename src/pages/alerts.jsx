@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import * as push from '../push.js';
-import { Back, Btn, Loading, Seg, useSave } from '../ui.jsx';
+import { Btn, Loading, Seg, Top, useSave } from '../ui.jsx';
 
 const HELP = {
   install: ['Add the app to your home screen first', 'iPhones only allow notifications from home screen apps. In Safari, tap Share, then Add to Home Screen. Open Dingers from the new icon and come back to this page.'],
@@ -17,12 +17,12 @@ export function Alerts() {
   const on = !!state?.mode;
   const change = async (m) => { const was = mode; setMode(m); if (on && !(await run(() => push.setMode(m), 'Saved'))) setMode(was); };
   if (!state) return <Loading text="Checking this phone" />;
-  return <main class="page"><Back /><h1 class="title">Notifications</h1>
+  return <><Top title="Notifications" back /><main class="page">
     {HELP[state] ? <div class="card"><h2>{HELP[state][0]}</h2><p>{HELP[state][1]}</p></div> : <div class="card">
       <p>Get a buzz when a player homers, or when an HBP player gets plunked.</p>
       <div class="field"><span>Tell me about</span><Seg label="Tell me about" value={mode} onChange={change} options={[['mine', 'My players'], ['league', 'The whole league']]} /></div>
       {on ? <><p class="note">On for this phone. If you just turned it on, a confirmation arrives within an hour or two.</p><Btn kind="wide" busy={busy} onClick={async () => { await run(push.turnOff, 'Notifications off'); check(); }}>Turn off</Btn></>
-        : <Btn kind="gold wide" busy={busy} onClick={async () => { await run(() => push.turnOn(mode), 'Notifications on'); check(); }}>{busy ? 'Turning on…' : 'Turn on notifications'}</Btn>}
+        : <Btn kind="primary wide" busy={busy} onClick={async () => { await run(() => push.turnOn(mode), 'Notifications on'); check(); }}>{busy ? 'Turning on…' : 'Turn on notifications'}</Btn>}
       <p class="muted">Alerts usually run 5 to 30 minutes behind the game, sometimes longer. Turn them on separately on each phone you use.</p></div>}
-  </main>;
+  </main></>;
 }

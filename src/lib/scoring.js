@@ -162,3 +162,35 @@ export function buildOrder(teamIds, rounds, format = 'snake') {
   for (let r = 0; r < rounds; r++) out.push(...(format === 'snake' && r % 2 ? [...teamIds].reverse() : teamIds));
   return out;
 }
+
+// The 30 days ending today, or ending with the season once it's over.
+export function last30(stats, today) {
+  const through = stats && today > stats.seasonEnd ? stats.seasonEnd : today;
+  return { since: addDays(through, -29), through };
+}
+
+// Every day a rostered player scored for his team, newest first. `total` is his season count through that day.
+export function latest(spots, stats, settings, limit = Infinity) {
+  const out = [];
+  for (const spot of spots) {
+    const from = later(spot.addedOn, settings.startDate);
+    let total = 0;
+    for (const [day, hr, hbp] of [...(stats?.events?.[spot.playerId] || [])].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const n = spot.type === 'hr' ? hr : hbp;
+      total += n;
+      if (!n || (from && day < from) || (spot.droppedOn && day >= spot.droppedOn)) continue;
+      out.push({ spot, day, n, total, points: tidy(n * ptsFor(spot.type, settings)) });
+    }
+  }
+  return out.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.points - a.points || b.total - a.total)).slice(0, limit);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Turn [[day, count]] into bars for each month so far. March is only a few days, so it joins April.
+export function byMonth(days, stats, today) {
+  const end = (today < stats.seasonEnd ? today : stats.seasonEnd).slice(0, 7), out = [];
+  for (let m = stats.seasonStart.slice(0, 7); m <= end; m = addDays(m + '-28', 5).slice(0, 7)) out.push({ keys: [m], label: MONTHS[m.slice(5) - 1], n: 0 });
+  if (out[0]?.label === 'Mar' && out[1]) out.splice(0, 2, { keys: [...out[0].keys, ...out[1].keys], label: 'Mar/Apr', n: 0 });
+  for (const [day, n] of days) { const b = out.find((x) => x.keys.includes(day.slice(0, 7))); if (b) b.n = tidy(b.n + n); }
+  return out.map(({ label, n }) => ({ label, n }));
+}

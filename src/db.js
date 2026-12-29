@@ -9,6 +9,7 @@ import {
   onSnapshot, writeBatch, runTransaction, serverTimestamp,
 } from 'firebase/firestore';
 import { firebaseConfig } from './config.js';
+import { LOGO_KEYS, freeLogo, logoColor } from './lib/logos.js';
 import { DEFAULT_SETTINGS, DEFAULT_RULES, buildOrder } from './lib/scoring.js';
 
 const EMU = !!import.meta.env.VITE_EMULATORS;
@@ -116,10 +117,7 @@ export function friendly(e) {
 export const watchMyLeagues = (u, fn, bad) => onSnapshot(collection(db, 'users', u, 'leagues'),
   (s) => fn(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => b.joinedAt - a.joinedAt)), bad);
 
-const EMBLEMS = ['💣', '🔥', '🦅', '🐻', '⚡', '🦈', '🚀', '👑', '🐂', '🌵', '🍺', '🎯', '🦍', '🧨', '🐍', '🏔️', '🦬', '🌮', '🤠', '🛸'];
-const COLORS = ['#c8452f', '#2f6fc8', '#2f8f5b', '#8a55c4', '#c77a1e', '#1f8f9c', '#b83f78', '#6b7a3a', '#4b5fa8', '#94603c'];
-export { EMBLEMS, COLORS };
-const freshTeam = (i) => ({ name: `Team ${i + 1}`, ownerUid: null, ownerName: '', emblem: EMBLEMS[i % EMBLEMS.length], color: COLORS[i % COLORS.length], adjustment: 0, adjustNote: '', sort: i });
+const freshTeam = (i, emblem = LOGO_KEYS[i % LOGO_KEYS.length]) => ({ name: `Team ${i + 1}`, ownerUid: null, ownerName: '', emblem, color: logoColor(emblem), adjustment: 0, adjustNote: '', sort: i });
 
 export async function createLeague({ name, teamCount, season }) {
   const id = rid(), code = newCode(), now = Date.now();
@@ -208,7 +206,7 @@ export async function assignTeam(id, teams, team, member) {
   b.update(L(id, 'teams', team.id), { ownerUid: member?.id || null, ownerName: member?.name || '' });
   await b.commit();
 }
-export const addTeam = (id, teams) => setDoc(L(id, 'teams', rid()), { ...freshTeam(teams.length), sort: Math.max(-1, ...teams.map((t) => t.sort || 0)) + 1 });
+export const addTeam = (id, teams) => setDoc(L(id, 'teams', rid()), { ...freshTeam(teams.length, freeLogo(teams)), sort: Math.max(-1, ...teams.map((t) => t.sort || 0)) + 1 });
 export async function removeTeam(id, team, players, moves) {
   const b = writeBatch(db);
   players.filter((p) => p.teamId === team.id).forEach((p) => b.delete(L(id, 'players', p.id)));

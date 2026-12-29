@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as db from '../db.js';
 import { TIMES, chooseAuto, clockText, deadline, slotsLeft } from '../lib/draft.js';
-import { Badge, Btn, Confirm, Empty, Field, Loading, PlayerPicker, Seg, Sheet, Tiles, plural, toast, useSave } from '../ui.jsx';
+import { Badge, Btn, Confirm, Empty, Field, Loading, PlayerPicker, Face, Seg, Sheet, Shell, Tiles, Top, plural, toast, useSave } from '../ui.jsx';
 
 // When time runs out, whichever phone is around makes the pick: the owner's first, then
 // the commissioner's, then anyone's. The database lets only one through.
@@ -35,7 +35,7 @@ function Countdown({ draft }) {
   useEffect(() => { if (!due) return; const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, [due]);
   if (!due) return null;
   const left = due - db.serverNow();
-  return <span class={'timer' + (left < 10e3 ? ' hurry' : '')} role="timer">{left > 0 ? <Tiles small n={clockText(left)} /> : <b>{draft.autoPick ? 'Auto-picking…' : 'Time’s up'}</b>}</span>;
+  return <span class={'timer' + (left < 10e3 ? ' hurry' : '')} role="timer">{left > 0 ? <Tiles n={clockText(left)} /> : <b>{draft.autoPick ? 'Auto-picking…' : 'Time’s up'}</b>}</span>;
 }
 
 function ClockFields({ f, setF }) {
@@ -55,9 +55,9 @@ function Queue({ ctx, onPick }) {
   const swap = (i, j) => { const n = [...list]; [n[i], n[j]] = [n[j], n[i]]; save(n); };
   if (!ctx.queueReady) return <Loading text="Getting your queue" />;
   if (!list.length) return <Empty title="Your queue is empty">Tap the star next to a player to line him up. Only you can see your queue until an auto-pick needs it.</Empty>;
-  return <ol class="list card flush">{list.map((p, i) => <li key={p.id} class="prow"><span class="rk">{i + 1}</span><div class="who"><b>{p.name}</b><small>{[p.type.toUpperCase(), ctx.stats?.players[p.id]?.[1]].filter(Boolean).join(' · ')}</small></div>
+  return <ol class="list card flush">{list.map((p, i) => <li key={p.id} class="prow"><span class="rk">{i + 1}</span><Face mlb={ctx.stats?.players[p.id]?.[1]} /><div class="who"><b>{p.name}</b><small>{[p.type.toUpperCase(), ctx.stats?.players[p.id]?.[1]].filter(Boolean).join(' · ')}</small></div>
     <Btn kind="mini" busy={busy} disabled={!i} aria-label={`Move ${p.name} up`} onClick={() => swap(i, i - 1)}>↑</Btn><Btn kind="mini" busy={busy} disabled={i === list.length - 1} aria-label={`Move ${p.name} down`} onClick={() => swap(i, i + 1)}>↓</Btn><Btn kind="mini" busy={busy} aria-label={`Remove ${p.name} from queue`} onClick={() => save(list.filter((x) => x.id !== p.id))}>✕</Btn>
-    {onPick && <Btn kind="mini gold" aria-label={`Pick ${p.name}`} onClick={() => onPick(p)}>Pick</Btn>}</li>)}</ol>;
+    {onPick && <Btn kind="mini primary" aria-label={`Draft ${p.name}`} onClick={() => onPick(p)}>Draft</Btn>}</li>)}</ol>;
 }
 
 // Before the draft: browse and line players up.
@@ -75,8 +75,9 @@ export function Draft({ ctx }) {
   const { draft, league, isCommish } = ctx;
   const [tab, setTab] = useState('setup');
   if (!draft || draft.status === 'setup') {
-    if (isCommish) return <section>{ctx.myTeam && <Seg label="Section" value={tab} onChange={setTab} options={[['setup', 'Set up'], ['prep', 'My draft prep']]} />}{tab === 'prep' && ctx.myTeam ? <Prep ctx={ctx} /> : <Setup ctx={ctx} />}</section>;
-    return <section><h2 class="title">Get ready to draft</h2><p class="muted">Your commissioner starts the draft. Until then, star the players you want and put them in order.</p>{ctx.myTeam && <Prep ctx={ctx} />}</section>;
+    const wrap = (title, sub, x) => <Shell ctx={ctx} top={<Top title={title} sub={sub} />}>{x}</Shell>;
+    if (isCommish) return wrap('Draft', league.name, <section>{ctx.myTeam && <Seg label="Section" value={tab} onChange={setTab} options={[['setup', 'Set up'], ['prep', 'My draft prep']]} />}{tab === 'prep' && ctx.myTeam ? <Prep ctx={ctx} /> : <Setup ctx={ctx} />}</section>);
+    return wrap('Get ready to draft', league.name, <section><p class="muted">Your commissioner starts the draft. Until then, star the players you want and put them in order.</p>{ctx.myTeam && <Prep ctx={ctx} />}</section>);
   }
   return <Room ctx={ctx} key={league.id} />;
 }
@@ -99,7 +100,7 @@ function Setup({ ctx }) {
     <ol class="list card flush">{live.map((t, i) => <li key={t} class="prow"><span class="rk">{i + 1}</span><Badge team={ctx.teamOf[t]} size="sm" /><div class="who"><b>{ctx.teamOf[t].name}</b><small>{ctx.teamOf[t].owner || 'No owner yet'}</small></div>
       <Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} up`} disabled={!i} onClick={() => swap(i, i - 1)}>↑</Btn><Btn kind="mini" aria-label={`Move ${ctx.teamOf[t].name} down`} disabled={i === live.length - 1} onClick={() => swap(i, i + 1)}>↓</Btn></li>)}</ol>
     {spots.length > 0 && <p class="note">Rosters already have players. Clear them under Commissioner before drafting.</p>}
-    <Btn kind="gold wide" disabled={!!spots.length || rounds < 1} onClick={() => setAsk(true)}>Start the draft</Btn>
+    <Btn kind="primary wide" disabled={!!spots.length || rounds < 1} onClick={() => setAsk(true)}>Start the draft</Btn>
     {ask && <Confirm title="Start the draft?" action="Start" onClose={() => setAsk(false)} onYes={() => db.startDraft(league, live, format, clock)}
       text={`${ctx.teamOf[live[0]].name} picks first.${open ? ` ${plural(open, 'team')} ${open === 1 ? 'has' : 'have'} no owner, so ${clock.pickSeconds && clock.autoPick ? 'auto-pick or you' : 'you'} will pick for ${open === 1 ? 'it' : 'them'}.` : ''}`} />}
   </section>;
@@ -123,25 +124,27 @@ function Room({ ctx }) {
   const [myPicks, setMyPicks] = useState(0); // a new finder after each pick clears the search
   const inQueue = ctx.queue.filter((x) => !taken.has(x.id)).length;
   useEffect(() => { document.title = myTurn ? 'You’re up! Dingers Only' : 'Dingers Only'; return () => { document.title = 'Dingers Only'; }; }, [myTurn]);
-  return <section>
-    <div class={'clock' + (myTurn ? ' me' : '')} aria-live="polite">{done ? <><h2>Draft complete</h2><p>{draft.order.length} picks are in. Good luck.</p></> : <>
-      <div class="line1"><small>Round {Math.floor(draft.current / n) + 1}, pick {(draft.current % n) + 1}{draft.status === 'paused' && ' · Paused'}</small><Countdown draft={draft} /></div>
-      <h2>{up && <Badge team={up} />} {myTurn ? 'You’re up' : `${up?.name || 'A removed team'} is up`}</h2>
-      <p>{myTurn ? `Pick a player. ${left(upId, 'hr')} HR and ${left(upId, 'hbp')} HBP to go.` : nextMine > 0 ? `You pick in ${nextMine}.` : isCommish ? `You can pick for ${up?.owner || 'them'}.` : 'Watching live.'}</p></>}</div>
+  const from = Math.max(0, draft.current - 2), lineup = done ? [] : draft.order.slice(from, from + 12).map((t, j) => ({ t, i: from + j }));
+  const strip = useRef();
+  useEffect(() => { const el = strip.current?.querySelector('[data-now]'); if (el) strip.current.scrollLeft = Math.max(0, el.offsetLeft - 98); }, [draft.current, done]);
+  const top = done ? <Top title="Draft complete" sub={`${draft.order.length} picks are in. Good luck.`} back />
+    : <Top title={myTurn ? 'You’re on the clock' : `${up?.name || 'A removed team'} is up`} sub={`Round ${Math.floor(draft.current / n) + 1}, pick ${(draft.current % n) + 1}${draft.status === 'paused' ? ', paused' : ''}`} right={<Countdown draft={draft} />}>
+      <ol class="strip" ref={strip}>{lineup.map(({ t, i }) => <li key={i} data-now={i === draft.current ? '' : undefined} class={i === draft.current ? 'now' : ''}><Badge team={teamOf[t]} size="sm" /><b>{t === myTeam?.id ? 'You' : teamOf[t]?.name || 'Removed'}</b><small>{picked.get(i)?.name.split(' ').slice(1).join(' ') || (i === draft.current ? 'Now' : `Pick ${i + 1}`)}</small></li>)}</ol></Top>;
+  return <Shell ctx={ctx} top={top} tabs={!done && <Seg under label="View" value={view} onChange={setView} options={[['pick', 'Players'], myTeam && ['queue', `Queue (${inQueue})`], ['board', 'Board']].filter(Boolean)} />}><section>
+    {!done && <p class="muted" aria-live="polite">{myTurn ? `Pick a player. ${left(upId, 'hr')} HR and ${left(upId, 'hbp')} HBP to go.` : nextMine > 0 ? `You pick in ${nextMine}.` : isCommish ? `You can pick for ${up?.owner || 'them'}.` : 'Watching live.'}</p>}
     {isCommish && <div class="row-btns tight">{!done && <Btn kind="mini" busy={busy} onClick={() => run(() => db.setDraft(id, { status: draft.status === 'paused' ? 'active' : 'paused' }))}>{draft.status === 'paused' ? 'Resume' : 'Pause'}</Btn>}
       {!done && <Btn kind="mini" onClick={() => setClock({ pickSeconds: draft.pickSeconds || 0, autoPick: !!draft.autoPick })}>Timer</Btn>}
       <Btn kind="mini" busy={busy} disabled={!draft.current || ctx.moves.length > 0} onClick={() => run(() => db.undoPick(id, spots), 'Last pick undone')}>Undo last pick</Btn></div>}
-    {!done && <Seg label="View" value={view} onChange={setView} options={[['pick', 'Available'], myTeam && ['queue', `Queue (${inQueue})`], ['board', 'Board']].filter(Boolean)} />}
     {!done && view === 'queue' && myTeam ? <Queue ctx={ctx} onPick={myTurn ? (p) => choose(p, p.type) : null} />
       : !done && view === 'pick' ? <><Seg label="Position" value={type} onChange={setWant} options={[['hr', canPick ? `HR (${left(upId, 'hr')} left)` : 'HR'], ['hbp', canPick ? `HBP (${left(upId, 'hbp')} left)` : 'HBP']].filter(([k]) => !canPick || left(upId, k) > 0)} />
-        <PlayerPicker key={myPicks} drafting stats={stats} taken={taken} type={type} action="Pick" onPick={canPick ? (p) => choose(p, type) : null} queue={ctx.queueReady ? ctx.queue : null} onQueue={myTeam ? toggleIn(ctx) : null} /></>
+        <PlayerPicker key={myPicks} drafting stats={stats} taken={taken} type={type} action="Draft" onPick={canPick ? (p) => choose(p, type) : null} queue={ctx.queueReady ? ctx.queue : null} onQueue={myTeam ? toggleIn(ctx) : null} /></>
       : <Board {...{ draft, n, picked, teamOf, stats }} />}
     {pick && <Sheet title={pick.p.name} onClose={() => setPick(null)}>
       <p>{[stats?.players[pick.p.id]?.[1], `${stats?.prior[pick.p.id]?.[pick.type === 'hr' ? 0 : 1] || 0} ${pick.type.toUpperCase()} last season`, stats?.proj?.[pick.p.id] && `projected ${stats.proj[pick.p.id][pick.type === 'hr' ? 0 : 1]}`].filter(Boolean).join(', ')}.</p>
-      <Btn kind="gold wide" busy={busy} disabled={pick.at !== draft.current} onClick={async () => { await run(() => db.makePick(league, pick.p, pick.type, pick.at), `${pick.p.name} to ${teamOf[draft.order[pick.at]].name}`); setPick(null); setMyPicks((n) => n + 1); }}>{pick.at === draft.current ? `Draft for ${up.name} (${pick.type.toUpperCase()})` : 'That pick was just made'}</Btn>
+      <Btn kind="primary wide" busy={busy} disabled={pick.at !== draft.current} onClick={async () => { await run(() => db.makePick(league, pick.p, pick.type, pick.at), `${pick.p.name} to ${teamOf[draft.order[pick.at]].name}`); setPick(null); setMyPicks((n) => n + 1); }}>{pick.at === draft.current ? `Draft for ${up.name} (${pick.type.toUpperCase()})` : 'That pick was just made'}</Btn>
     </Sheet>}
-    {clock && <Sheet title="Draft timer" onClose={() => setClock(null)}><ClockFields f={clock} setF={setClock} /><p class="muted">The team on the clock gets a fresh turn when you save.</p><Btn kind="gold wide" busy={busy} onClick={async () => { if (await run(() => db.setDraft(id, clock), 'Timer saved')) setClock(null); }}>Save timer</Btn></Sheet>}
-  </section>;
+    {clock && <Sheet title="Draft timer" onClose={() => setClock(null)}><ClockFields f={clock} setF={setClock} /><p class="muted">The team on the clock gets a fresh turn when you save.</p><Btn kind="primary wide" busy={busy} onClick={async () => { if (await run(() => db.setDraft(id, clock), 'Timer saved')) setClock(null); }}>Save timer</Btn></Sheet>}
+  </section></Shell>;
 }
 
 function Board({ draft, n, picked, teamOf, stats }) {

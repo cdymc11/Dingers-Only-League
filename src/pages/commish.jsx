@@ -1,14 +1,15 @@
 import { useState } from 'preact/hooks';
 import * as db from '../db.js';
-import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, shortDate, useSave } from '../ui.jsx';
+import { Badge, Btn, Confirm, Empty, Field, PlayerPicker, Seg, Sheet, Shell, Top, shortDate, useSave } from '../ui.jsx';
 import { losingPlaces, ordinal, rosterOrder } from '../lib/scoring.js';
 import { MoveLog } from './more.jsx';
 
-export function Commish({ ctx }) {
-  const [tab, setTab] = useState('settings');
-  if (!ctx.isCommish) return <Empty title="Commissioner only">Ask your commissioner to make league changes.</Empty>;
+export function Commish({ ctx, arg, sub }) {
+  const [tab, setTab] = useState(arg === 'moves' ? 'moves' : 'settings');
+  const wrap = (x) => <Shell ctx={ctx} top={<Top title="Commissioner" sub={ctx.league.name} back />}>{x}</Shell>;
+  if (!ctx.isCommish) return wrap(<Empty title="Commissioner only">Ask your commissioner to make league changes.</Empty>);
   const Tab = { settings: Settings, teams: Teams, moves: Moves, league: Danger }[tab];
-  return <section><h2 class="title">Commissioner</h2><Seg label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Moves'], ['league', 'League']]} /><Tab ctx={ctx} /></section>;
+  return wrap(<section><Seg label="Section" value={tab} onChange={setTab} options={[['settings', 'Settings'], ['teams', 'Teams'], ['moves', 'Moves'], ['league', 'League']]} /><Tab ctx={ctx} teamId={sub} /></section>);
 }
 
 function Settings({ ctx }) {
@@ -37,7 +38,7 @@ function Settings({ ctx }) {
       <div class="places">{ctx.teams.slice(1).map((_, i) => i + 1).map((n) => <label key={n} class="check"><input type="checkbox" checked={f.losePlaces.includes(n)} onChange={(e) => setF({ ...f, losePlaces: e.target.checked ? [...f.losePlaces, n].sort((a, b) => a - b) : f.losePlaces.filter((x) => x !== n) })} />{ordinal(n)}</label>)}
         <label class="check"><input type="checkbox" checked={f.loseLast} onChange={(e) => setF({ ...f, loseLast: e.target.checked })} />{ordinal(ctx.teams.length)} (last)</label></div>
       <Field label="Rules and punishments" hint="Everyone in the league can read this. The checkboxes don’t change this text, so update it to match."><textarea rows={8} maxLength={4000} value={f.rulesText} onInput={(e) => setF({ ...f, rulesText: e.target.value })} /></Field></div>
-    <button class="btn gold wide" disabled={busy}>Save settings</button>
+    <button class="btn primary wide" disabled={busy}>Save settings</button>
     {ask && <Confirm title="Change a league in progress?" action="Save changes" onClose={() => setAsk(false)} onYes={save} text={`Scores update for everyone right away, all the way back to the start of the season.${slots ? ' New roster spots stay empty until you fill them, and shrinking rosters doesn’t remove anyone, so check each team under Teams.' : ''}`} />}
   </form>;
 }
@@ -65,7 +66,7 @@ function EditTeam({ ctx, team, locked, onClose }) {
     <form onSubmit={(e) => { e.preventDefault(); run(() => db.saveTeam(ctx.id, team.id, { name: name.trim(), adjustment: Number(adj) || 0, adjustNote: note.trim() }), 'Team saved'); }}>
       <Field label="Team name"><input required maxLength={30} value={name} onInput={(e) => setName(e.target.value)} /></Field>
       <div class="two"><Field label="Score adjustment"><input type="number" step="0.25" value={adj} onInput={(e) => setAdj(e.target.value)} /></Field><Field label="Reason"><input maxLength={60} value={note} onInput={(e) => setNote(e.target.value)} /></Field></div>
-      <p class="muted">Adds to or subtracts from the team’s total. Everyone can see it.</p><button class="btn gold" disabled={busy || !name.trim()}>Save team</button></form>
+      <p class="muted">Adds to or subtracts from the team’s total. Everyone can see it.</p><button class="btn primary" disabled={busy || !name.trim()}>Save team</button></form>
     <Field label="Owner"><select value={team.ownerUid || ''} disabled={busy} onChange={(e) => { const m = ctx.members.find((x) => x.id === e.target.value); run(() => db.assignTeam(ctx.id, ctx.teams, team, m), 'Owner changed'); }}><option value="">No owner</option>{ctx.members.map((m) => <option key={m.id} value={m.id}>{m.name}{m.teamId && m.teamId !== team.id ? ` (has ${ctx.teamOf[m.teamId]?.name})` : ''}</option>)}</select></Field>
     <h3 class="sub">Players</h3>{locked ? <p class="muted">Rosters are locked while the draft is running. Use Undo in the draft instead.</p> : <>
       <ul class="list">{mine.map((s) => <li key={s.id} class={'prow' + (s.droppedOn ? ' dropped' : '')}><div class="who"><b>{s.name}</b><small>{s.type.toUpperCase()}{s.droppedOn && ` · dropped ${shortDate(s.droppedOn)}`}</small></div>{!s.droppedOn && !s.addedOn && <Btn kind="mini" aria-label={`Delete ${s.name}`} onClick={() => setAsk({ title: `Delete ${s.name}?`, action: 'Delete', text: `This erases every point ${s.name} earned for ${team.name}. To keep the points and swap in someone new, use Moves.`, onYes: () => db.rosterRemove(ctx.id, s.id) })}>Delete</Btn>}</li>)}</ul>
@@ -74,9 +75,9 @@ function EditTeam({ ctx, team, locked, onClose }) {
   </Sheet>;
 }
 
-function Moves({ ctx }) {
+function Moves({ ctx, teamId = '' }) {
   const { teams, spots, settings, moves, today, stats, id } = ctx;
-  const [f, setF] = useState({ team: '', out: '', date: stats && today > stats.seasonEnd ? stats.seasonEnd : today });
+  const [f, setF] = useState({ team: teamId, out: '', date: stats && today > stats.seasonEnd ? stats.seasonEnd : today });
   const [undo, setUndo] = useState(null);
   const [pick, setPick] = useState(null);
   const team = ctx.teamOf[f.team], mine = spots.filter((s) => s.teamId === f.team && !s.droppedOn), out = mine.find((s) => s.id === f.out);
