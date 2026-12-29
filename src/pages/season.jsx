@@ -19,7 +19,7 @@ const PlayerTabs = tabsFor('Players', [['players', 'All players'], ['longest', '
 export function HomeTop({ ctx }) {
   const [open, setOpen] = useState(false);
   const { league, teams, id } = ctx;
-  return <><Top mine title={<button type="button" class="switch" aria-haspopup="dialog" onClick={() => setOpen(true)}>{league.name}<Icon name="open" /></button>}
+  return <><Top mine name={league.name} title={<button type="button" class="switch" aria-haspopup="dialog" onClick={() => setOpen(true)}>{league.name}<Icon name="open" /></button>}
     sub={ctx.live ? <span class="live">Games in progress</span> : `${plural(teams.length, 'team')}, ${league.season} season`} />
     {open && <Sheet title="Your leagues" onClose={() => setOpen(false)}><ul class="list">{ctx.leagues.map((l) => <li key={l.id}><button type="button" class="nav-row" aria-current={l.id === id ? 'true' : undefined} onClick={() => { setOpen(false); go(`/l/${l.id}/standings`); }}><b>{l.name}</b><Icon name={l.id === id ? 'check' : 'go'} /></button></li>)}</ul>
       <Btn kind="wide" onClick={() => go('/')}>Start or join a league</Btn></Sheet>}</>;

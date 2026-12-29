@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import '@fontsource-variable/roboto-condensed';
 import '@fontsource-variable/libre-franklin';
+import '@fontsource/yellowtail';
 import './styles.css';
 import * as db from './db.js';
 import { Loading, Toasts, toast } from './ui.jsx';

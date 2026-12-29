@@ -32,3 +32,8 @@ test('controls are easy to see and hit', () => {
 test('one way to separate details, no inline spacing', () => {
   for (const f of ['src/ui.jsx', ...readdirSync('src/pages').map((x) => `src/pages/${x}`)]) { const s = readFileSync(f, 'utf8'); assert.ok(!s.includes(' · '), f); assert.ok(!/style=\{\{[^}]*(margin|padding|width|gap)/i.test(s), f); }
 });
+test('script is for titles only', () => {
+  assert.deepEqual(rules('font').filter((v) => v.includes('--script')).length + rules('font-family').filter((v) => v.includes('--script')).length, 1);
+  const f = readFileSync('src/ui.jsx', 'utf8').match(/export const lettering = (.*);/)[1], lettering = (0, eval)(f);
+  assert.deepEqual(['Moonshots', 'Piñata Bombers', 'Señor Peña’s Long Balls', 'NYY FANS', 'ОЧКИ', 'Bombs 💣', 'LA Dingers'].map(lettering), ['', '', 'long', 'plain', 'plain', '', '']);
+});

@@ -69,9 +69,12 @@ export const Face = ({ mlb, size = '' }) => { const c = CAPS[mlb] || '#7a7568'; 
 // The cream band across the top of every screen.
 // Your own things sit top right on every main page, apart from the league's. `mine` turns them on.
 const Mine = () => <span class="mine-links"><a class="icon" href="#/alerts" aria-label="Notifications"><Icon name="bell" /></a><a class="icon" href="#/account" aria-label="Account"><Icon name="me" /></a></span>;
-export const Top = ({ title, sub, back, left, right, mine, children }) => <header class="top"><div class="top-row">
+// Titles are in jersey script. Capitals in a row can't be read in script, and it only has Latin letters, so those names stay plain.
+// Long names drop a size. `name` is the words when the title is more than words.
+export const lettering = (name) => /\p{Lu}{3}|[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}\p{M}\u200d]/u.test(name) ? 'plain' : name.length > 16 ? 'long' : '';
+export const Top = ({ title, name = title, sub, back, left, right, mine, children }) => <header class="top"><div class="top-row">
   {back && <button type="button" class="icon back" aria-label="Back" onClick={typeof back === 'function' ? back : goBack}><Icon name="back" /></button>}{left}
-  <div class="top-title"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{right}{mine && <Mine />}</div>{children}</header>;
+  <div class="top-title"><h1 class={lettering(name)}>{title}</h1>{sub && <p>{sub}</p>}</div>{right}{mine && <Mine />}</div>{children}</header>;
 // One league screen: header, tabs, then the page. `notice` is whatever the league needs to say first.
 // `plain` leaves out the ballpark, for the draft room and commissioner pages where people are busy.
 export const Shell = ({ ctx, top, tabs, plain, children }) => <>{top}{tabs}<main class="page league">{ctx.notice}{!ctx.blocked && children}</main>{!plain && <Ballpark />}</>;
